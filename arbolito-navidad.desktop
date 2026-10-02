@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Arbolito de Navidad
+Comment=Arbolito de Navidad flotante y personalizable
+Exec=arbolito-navidad
+Icon=applications-games
+Terminal=false
+Categories=Utility;
