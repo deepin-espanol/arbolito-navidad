@@ -1,0 +1,89 @@
+#pragma once
+
+#include "treesettings.h"
+
+#include <QElapsedTimer>
+#include <QImage>
+#include <QPixmap>
+#include <QPointF>
+#include <QTimer>
+#include <QVector>
+#include <QWidget>
+
+class QPainter;
+
+// Escena dibujable del arbolito (independiente del widget, para poder
+// renderizar también el icono de la bandeja).
+class TreeScene
+{
+public:
+    static constexpr double kWidth = 280.0;
+
+    void setSettings(const TreeSettings &s);
+    const TreeSettings &settings() const { return m_s; }
+
+    double baseHeight() const;
+    void update(double t, double dt);
+    void paint(QPainter &p, double t) const;
+
+    static QPixmap renderIcon(const TreeSettings &s, int size);
+
+private:
+
+
+    void paintTreeLayer(QPainter &p, double t) const;
+    void paintStar(QPainter &p, double t) const;
+    void paintTree(QPainter &p) const;
+    void paintTexts(QPainter &p) const;
+
+
+    TreeSettings m_s;
+    double m_time = 0.0;
+    bool m_iconMode = false;
+};
+
+// Ventana flotante, sin bordes y transparente que muestra la escena.
+class TreeWidget : public QWidget
+{
+    Q_OBJECT
+public:
+    explicit TreeWidget(QWidget *parent = nullptr);
+
+    const TreeSettings &settings() const { return m_scene.settings(); }
+    void applySettings(const TreeSettings &s);
+
+signals:
+    void settingsRequested();
+    void contextMenuRequested(const QPoint &globalPos);
+    void settingsChangedByUser(const TreeSettings &s);
+
+protected:
+    void paintEvent(QPaintEvent *) override;
+    void mousePressEvent(QMouseEvent *e) override;
+    void mouseMoveEvent(QMouseEvent *e) override;
+    void mouseReleaseEvent(QMouseEvent *e) override;
+    void mouseDoubleClickEvent(QMouseEvent *e) override;
+    void wheelEvent(QWheelEvent *e) override;
+    void contextMenuEvent(QContextMenuEvent *e) override;
+    void moveEvent(QMoveEvent *e) override;
+    void showEvent(QShowEvent *e) override;
+    void hideEvent(QHideEvent *e) override;
+
+private:
+    void tick();
+    void updateGeometryFromSettings(bool keepBottomCenter);
+    void updateWindowFlags();
+    double scaleFactor() const { return settings().scale / 100.0; }
+
+    TreeScene m_scene;
+    QTimer m_timer;
+    QElapsedTimer m_clock;
+    double m_lastT = 0.0;
+
+    QPoint m_pressGlobal;
+    QPoint m_dragOffset;
+    bool m_pressed = false;
+    bool m_dragging = false;
+    bool m_manualDrag = false;
+    bool m_initialized = false;
+};

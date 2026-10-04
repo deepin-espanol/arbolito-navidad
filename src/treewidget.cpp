@@ -1,0 +1,473 @@
+#include "treewidget.h"
+
+#include <QApplication>
+#include <QDate>
+#include <QGuiApplication>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPainterPath>
+#include <QRandomGenerator>
+#include <QScreen>
+#include <QWindow>
+#include <QtMath>
+
+namespace {
+
+constexpr double CX = TreeScene::kWidth / 2.0;   // eje central del árbol
+constexpr double kGroundY = 338.0;                // base (suelo)
+constexpr double kTreeBottom = 348.0;             // donde empieza el texto
+
+struct Tier { double top, bottom, half; };
+
+// Pisos del árbol según el modelo (de arriba hacia abajo).
+const QVector<Tier> &tiersFor(int model)
+{
+    static const QVector<Tier> classic = {
+        { 52.0, 150.0, 62.0 },
+        { 100.0, 228.0, 94.0 },
+        { 165.0, 305.0, 126.0 },
+    };
+    Q_UNUSED(model);   // por ahora hay un solo modelo
+    return classic;
+}
+
+double halfWidthAt(const Tier &t, double frac)
+{
+    return t.half * std::pow(qBound(0.0, frac, 1.0), 1.2) * 0.9;
+}
+
+QPainterPath tierPath(const Tier &t)
+{
+    const double h = t.bottom - t.top;
+    QPainterPath p;
+    p.moveTo(CX, t.top);
+    p.quadTo(CX - t.half * 0.45, t.top + h * 0.55, CX - t.half, t.bottom);
+    const int n = 4 + int(t.half / 32.0);
+    const double w = 2.0 * t.half / n;
+    for (int i = 0; i < n; ++i) {
+        const double x0 = CX - t.half + i * w;
+        p.quadTo(x0 + w / 2.0, t.bottom + 11.0, x0 + w, t.bottom);
+    }
+    p.quadTo(CX + t.half * 0.45, t.top + h * 0.55, CX, t.top);
+    p.closeSubpath();
+    return p;
+}
+
+QColor withAlpha(QColor c, double a)
+{
+    c.setAlphaF(float(qBound(0.0, a, 1.0)));
+    return c;
+}
+
+QString countdownText()
+{
+    const QDate today = QDate::currentDate();
+    QDate xmas(today.year(), 12, 25);
+    if (today > xmas)
+        xmas = QDate(today.year() + 1, 12, 25);
+    const qint64 days = today.daysTo(xmas);
+    if (days == 0)
+        return QStringLiteral("¡Hoy es Navidad!");
+    if (days == 1)
+        return QStringLiteral("¡Mañana es Navidad!");
+    return QStringLiteral("Faltan %1 días para Navidad").arg(days);
+}
+
+void drawOutlinedText(QPainter &p, const QString &text, const QFont &font, const QPointF &center,
+                      double maxWidth, const QColor &fill, const QColor &outline, double outlineWidth)
+{
+    QPainterPath path;
+    path.addText(0, 0, font, text);
+    const QRectF br = path.boundingRect();
+    if (br.isEmpty())
+        return;
+    const double sc = br.width() > maxWidth ? maxWidth / br.width() : 1.0;
+
+    p.save();
+    p.translate(center);
+    p.scale(sc, sc);
+    p.translate(-br.center());
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(outline, outlineWidth, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.drawPath(path);
+    QLinearGradient g(0, br.top(), 0, br.bottom());
+    g.setColorAt(0, fill.lighter(145));
+    g.setColorAt(0.5, fill);
+    g.setColorAt(1, fill.darker(125));
+    p.setPen(Qt::NoPen);
+    p.setBrush(g);
+    p.drawPath(path);
+    p.restore();
+}
+
+} // namespace
+
+// ───────────────────────────── TreeScene ─────────────────────────────
+
+void TreeScene::setSettings(const TreeSettings &s)
+{
+    m_s = s;
+}
+
+double TreeScene::baseHeight() const
+{
+    double h = kTreeBottom;
+    if (!m_s.message.trimmed().isEmpty())
+        h += 38;
+    if (m_s.showCountdown)
+        h += 24;
+    return h + 6;
+}
+
+void TreeScene::update(double t, double dt)
+{
+    Q_UNUSED(dt);
+    m_time = t;
+}
+
+void TreeScene::paint(QPainter &p, double t) const
+{
+    p.setRenderHint(QPainter::Antialiasing);
+
+    paintTreeLayer(p, t);
+
+    if (!m_iconMode)
+        paintTexts(p);
+}
+
+void TreeScene::paintTreeLayer(QPainter &p, double t) const
+{
+    // Sombra en el suelo
+    if (!m_iconMode) {
+        QRadialGradient sh(QPointF(CX, kGroundY), 120);
+        sh.setColorAt(0, QColor(0, 0, 0, 70));
+        sh.setColorAt(1, QColor(0, 0, 0, 0));
+        p.setPen(Qt::NoPen);
+        p.setBrush(sh);
+        p.save();
+        p.translate(CX, kGroundY);
+        p.scale(1.0, 0.09);
+        p.drawEllipse(QPointF(0, 0), 120, 120);
+        p.restore();
+    }
+
+    // Tronco
+    const QColor bark = m_s.trunkColor;
+    QRectF trunk(CX - 14, 295, 28, kGroundY - 295);
+    QLinearGradient tg(trunk.topLeft(), trunk.topRight());
+    tg.setColorAt(0, bark.darker(140));
+    tg.setColorAt(0.4, bark.lighter(115));
+    tg.setColorAt(1, bark.darker(175));
+    p.setPen(Qt::NoPen);
+    p.setBrush(tg);
+    p.drawRoundedRect(trunk, 3, 3);
+    paintTree(p);
+    if (m_s.showStar)
+        paintStar(p, t);
+}
+
+void TreeScene::paintTree(QPainter &p) const
+{
+    const QColor base = m_s.treeColor;
+    const QVector<Tier> &tiers = tiersFor(m_s.treeModel);
+    for (int i = tiers.size() - 1; i >= 0; --i) {
+        const Tier &t = tiers[i];
+        const QPainterPath path = tierPath(t);
+
+        QLinearGradient g(CX - t.half, 0, CX + t.half, 0);
+        g.setColorAt(0.0, base.darker(175));
+        g.setColorAt(0.35, base.lighter(128));
+        g.setColorAt(0.6, base);
+        g.setColorAt(1.0, base.darker(200));
+        p.setPen(QPen(base.darker(240), 1.0));
+        p.setBrush(g);
+        p.drawPath(path);
+
+        // Textura: filas de "ramitas" dentro del piso
+        p.save();
+        p.setClipPath(path);
+        p.setPen(QPen(withAlpha(base.darker(200), 0.55), 1.6, Qt::SolidLine, Qt::RoundCap));
+        p.setBrush(Qt::NoBrush);
+        const double h = t.bottom - t.top;
+        for (double frac : { 0.42, 0.72 }) {
+            const double y = t.top + h * frac;
+            const double hw = halfWidthAt(t, frac) + 4;
+            const int n = qMax(2, int(hw / 14));
+            const double w = 2 * hw / n;
+            QPainterPath row;
+            row.moveTo(CX - hw, y);
+            for (int k = 0; k < n; ++k) {
+                const double x0 = CX - hw + k * w;
+                row.quadTo(x0 + w / 2, y + 7, x0 + w, y);
+            }
+            p.drawPath(row);
+        }
+        // Brillo superior
+        QLinearGradient shine(0, t.top, 0, t.bottom);
+        shine.setColorAt(0, QColor(255, 255, 255, 40));
+        shine.setColorAt(0.5, QColor(255, 255, 255, 0));
+        p.fillPath(path, shine);
+
+        p.restore();
+    }
+}
+
+void TreeScene::paintStar(QPainter &p, double t) const
+{
+    const QPointF c(CX, 38);
+    const double R = 22, r = 9.5;
+    const double pulse = m_iconMode ? 1.0 : 0.5 + 0.5 * std::sin(t * 2.2);
+    const QColor sc = m_s.starColor;
+
+    p.setPen(Qt::NoPen);
+    if (!m_iconMode) {
+        const double gr = 44 + 8 * pulse;
+        QRadialGradient glow(c, gr);
+        glow.setColorAt(0, withAlpha(sc, 0.45 + 0.25 * pulse));
+        glow.setColorAt(0.35, withAlpha(sc, 0.15));
+        glow.setColorAt(1, withAlpha(sc, 0));
+        p.setBrush(glow);
+        p.drawEllipse(c, gr, gr);
+
+        p.save();
+        p.translate(c);
+        p.rotate(t * 18);
+        for (int i = 0; i < 12; ++i) {
+            const double len = (i % 2 ? 30 : 40) + 6 * pulse;
+            QLinearGradient rg(0, -R, 0, -len);
+            rg.setColorAt(0, withAlpha(sc.lighter(140), 0.7));
+            rg.setColorAt(1, withAlpha(sc, 0));
+            p.setPen(QPen(QBrush(rg), 1.4, Qt::SolidLine, Qt::RoundCap));
+            p.drawLine(QPointF(0, -R + 2), QPointF(0, -len));
+            p.rotate(30);
+        }
+        p.restore();
+    }
+
+    QPainterPath star;
+    for (int i = 0; i < 10; ++i) {
+        const double ang = qDegreesToRadians(-90.0 + i * 36.0);
+        const double rad = (i % 2) ? r : R;
+        const QPointF pt = c + QPointF(std::cos(ang) * rad, std::sin(ang) * rad);
+        if (i == 0)
+            star.moveTo(pt);
+        else
+            star.lineTo(pt);
+    }
+    star.closeSubpath();
+    QRadialGradient fill(c - QPointF(4, 6), R * 1.3);
+    fill.setColorAt(0, QColor(255, 255, 255));
+    fill.setColorAt(0.25, sc.lighter(140));
+    fill.setColorAt(1, sc.darker(140));
+    p.setPen(QPen(sc.darker(180), 1.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setBrush(fill);
+    p.drawPath(star);
+}
+
+void TreeScene::paintTexts(QPainter &p) const
+{
+    double y = kTreeBottom;
+    const QString msg = m_s.message.trimmed();
+    if (!msg.isEmpty()) {
+        QFont f(QStringLiteral("Noto Serif"));
+        f.setPixelSize(27);
+        f.setBold(true);
+        f.setItalic(true);
+        drawOutlinedText(p, msg, f, QPointF(CX, y + 19), kWidth - 14,
+                         m_s.textColor, QColor(255, 255, 255, 235), 5.0);
+        y += 38;
+    }
+    if (m_s.showCountdown) {
+        QFont f = QApplication::font();
+        f.setPixelSize(14);
+        f.setBold(true);
+        drawOutlinedText(p, countdownText(), f, QPointF(CX, y + 12), kWidth - 14,
+                         QColor(255, 255, 255), QColor(0, 0, 0, 170), 3.5);
+    }
+}
+
+QPixmap TreeScene::renderIcon(const TreeSettings &s, int size)
+{
+    TreeScene scene;
+    scene.m_iconMode = true;
+    scene.setSettings(s);
+
+    QPixmap pm(size, size);
+    pm.fill(Qt::transparent);
+    QPainter p(&pm);
+    const double sc = size / 330.0;
+    p.translate(size / 2.0, 0);
+    p.scale(sc, sc);
+    p.translate(-CX, -12);
+    scene.paint(p, 0.0);
+    return pm;
+}
+
+// ───────────────────────────── TreeWidget ─────────────────────────────
+
+TreeWidget::TreeWidget(QWidget *parent)
+    : QWidget(parent)
+{
+    setAttribute(Qt::WA_TranslucentBackground);
+    setAttribute(Qt::WA_NoSystemBackground);
+    setAutoFillBackground(false);
+    setWindowTitle(QStringLiteral("Arbolito de Navidad"));
+    setCursor(Qt::PointingHandCursor);
+
+    m_timer.setInterval(33);
+    m_timer.setTimerType(Qt::PreciseTimer);
+    connect(&m_timer, &QTimer::timeout, this, &TreeWidget::tick);
+    m_clock.start();
+}
+
+void TreeWidget::applySettings(const TreeSettings &s)
+{
+    const TreeSettings old = m_scene.settings();
+    m_scene.setSettings(s);
+    setWindowOpacity(s.opacity / 100.0);
+
+    if (!m_initialized || old.alwaysOnTop != s.alwaysOnTop)
+        updateWindowFlags();
+    updateGeometryFromSettings(m_initialized);
+
+    if (!m_initialized) {
+        QPoint pos = s.position;
+        const QScreen *scr = QGuiApplication::screenAt(pos);
+        if (pos.x() < 0 || !scr) {
+            const QRect ag = QGuiApplication::primaryScreen()->availableGeometry();
+            pos = QPoint(ag.right() - width() - 40, ag.bottom() - height() - 20);
+        }
+        move(pos);
+        m_initialized = true;
+    }
+    update();
+}
+
+void TreeWidget::updateWindowFlags()
+{
+    const bool wasVisible = isVisible();
+    Qt::WindowFlags f = Qt::FramelessWindowHint | Qt::Tool | Qt::NoDropShadowWindowHint;
+    if (settings().alwaysOnTop)
+        f |= Qt::WindowStaysOnTopHint;
+    setWindowFlags(f);
+    if (wasVisible)
+        show();
+}
+
+void TreeWidget::updateGeometryFromSettings(bool keepBottomCenter)
+{
+    const double sc = scaleFactor();
+    const QSize ns(qRound(TreeScene::kWidth * sc), qRound(m_scene.baseHeight() * sc));
+    if (ns == size() && minimumSize() == ns)
+        return;
+    const bool anchor = keepBottomCenter && isVisible();
+    const QPoint bottomCenter(x() + width() / 2, y() + height());
+    setFixedSize(ns);
+    if (anchor)
+        move(bottomCenter.x() - ns.width() / 2, bottomCenter.y() - ns.height());
+}
+
+void TreeWidget::tick()
+{
+    const double t = m_clock.elapsed() / 1000.0;
+    const double dt = qMin(t - m_lastT, 0.1);
+    m_lastT = t;
+    m_scene.update(t, dt);
+    update();
+}
+
+void TreeWidget::paintEvent(QPaintEvent *)
+{
+    QPainter p(this);
+    p.setCompositionMode(QPainter::CompositionMode_Source);
+    p.fillRect(rect(), Qt::transparent);
+    p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.scale(scaleFactor(), scaleFactor());
+    m_scene.paint(p, m_lastT);
+}
+
+void TreeWidget::mousePressEvent(QMouseEvent *e)
+{
+    if (e->button() != Qt::LeftButton)
+        return QWidget::mousePressEvent(e);
+    m_pressed = true;
+    m_dragging = false;
+    m_manualDrag = false;
+    m_pressGlobal = e->globalPosition().toPoint();
+}
+
+void TreeWidget::mouseMoveEvent(QMouseEvent *e)
+{
+    if (!m_pressed || settings().locked)
+        return;
+    const QPoint gp = e->globalPosition().toPoint();
+    if (!m_dragging && (gp - m_pressGlobal).manhattanLength() > QApplication::startDragDistance()) {
+        m_dragging = true;
+        if (windowHandle() && windowHandle()->startSystemMove()) {
+            m_pressed = false;   // el gestor de ventanas se encarga del arrastre
+        } else {
+            m_manualDrag = true;
+            m_dragOffset = m_pressGlobal - pos();
+        }
+    }
+    if (m_manualDrag)
+        move(gp - m_dragOffset);
+}
+
+void TreeWidget::mouseReleaseEvent(QMouseEvent *e)
+{
+    if (e->button() == Qt::LeftButton) {
+        m_pressed = false;
+        m_dragging = false;
+        m_manualDrag = false;
+    }
+    QWidget::mouseReleaseEvent(e);
+}
+
+void TreeWidget::mouseDoubleClickEvent(QMouseEvent *e)
+{
+    if (e->button() == Qt::LeftButton)
+        emit settingsRequested();
+}
+
+void TreeWidget::wheelEvent(QWheelEvent *e)
+{
+    const int steps = e->angleDelta().y() / 120;
+    if (steps == 0)
+        return;
+    TreeSettings s = settings();
+    s.scale = qBound(50, s.scale + steps * 10, 250);
+    if (s.scale == settings().scale)
+        return;
+    applySettings(s);
+    emit settingsChangedByUser(s);
+}
+
+void TreeWidget::contextMenuEvent(QContextMenuEvent *e)
+{
+    emit contextMenuRequested(e->globalPos());
+}
+
+void TreeWidget::moveEvent(QMoveEvent *e)
+{
+    QWidget::moveEvent(e);
+    TreeSettings s = settings();
+    if (s.position == pos())
+        return;
+    s.position = pos();
+    m_scene.setSettings(s);
+    emit settingsChangedByUser(s);
+}
+
+void TreeWidget::showEvent(QShowEvent *e)
+{
+    QWidget::showEvent(e);
+    m_timer.start();
+}
+
+void TreeWidget::hideEvent(QHideEvent *e)
+{
+    QWidget::hideEvent(e);
+    m_timer.stop();
+}
