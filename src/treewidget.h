@@ -29,17 +29,23 @@ public:
     static QPixmap renderIcon(const TreeSettings &s, int size);
 
 private:
+    struct Light { QPointF pos; int colorIdx; double phase; double rate; };
 
+    void regenerateLights();
 
     void paintTreeLayer(QPainter &p, double t) const;
     void paintStar(QPainter &p, double t) const;
     void paintTree(QPainter &p) const;
+    void paintLights(QPainter &p, double t) const;
     void paintTexts(QPainter &p) const;
 
+    QVector<QColor> lightPalette() const;
 
     TreeSettings m_s;
+    QVector<Light> m_lights;
     double m_time = 0.0;
     bool m_iconMode = false;
+    bool m_initialized = false;
 };
 
 // Ventana flotante, sin bordes y transparente que muestra la escena.

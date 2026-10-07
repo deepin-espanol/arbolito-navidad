@@ -53,6 +53,15 @@ QPainterPath tierPath(const Tier &t)
     return p;
 }
 
+QColor mix(const QColor &a, const QColor &b, double k)
+{
+    k = qBound(0.0, k, 1.0);
+    return QColor::fromRgbF(float(a.redF() + (b.redF() - a.redF()) * k),
+                            float(a.greenF() + (b.greenF() - a.greenF()) * k),
+                            float(a.blueF() + (b.blueF() - a.blueF()) * k),
+                            float(a.alphaF() + (b.alphaF() - a.alphaF()) * k));
+}
+
 QColor withAlpha(QColor c, double a)
 {
     c.setAlphaF(float(qBound(0.0, a, 1.0)));
@@ -100,13 +109,41 @@ void drawOutlinedText(QPainter &p, const QString &text, const QFont &font, const
     p.restore();
 }
 
+// Punto aleatorio dentro del árbol, eligiendo un piso ponderado por su área.
+QPointF randomPointInTree(QRandomGenerator &rng, const QVector<Tier> &tiers)
+{
+    QVector<double> areas;
+    double total = 0;
+    for (const Tier &t : tiers) {
+        areas << t.half * (t.bottom - t.top);
+        total += areas.last();
+    }
+    double r = rng.generateDouble() * total;
+    int idx = 0;
+    while (idx < tiers.size() - 1 && r > areas[idx]) {
+        r -= areas[idx];
+        ++idx;
+    }
+    const Tier &t = tiers[idx];
+    const double h = t.bottom - t.top;
+    const double y = t.top + 18 + rng.generateDouble() * (h - 22);
+    const double frac = (y - t.top) / h;
+    const double x = CX + (rng.generateDouble() * 2 - 1) * halfWidthAt(t, frac);
+    return QPointF(x, y);
+}
+
 } // namespace
 
 // ───────────────────────────── TreeScene ─────────────────────────────
 
 void TreeScene::setSettings(const TreeSettings &s)
 {
+    const TreeSettings old = m_s;
+    const bool first = !m_initialized;
+    m_initialized = true;
     m_s = s;
+    if (first || old.lightCount != s.lightCount)
+        regenerateLights();
 }
 
 double TreeScene::baseHeight() const
@@ -119,10 +156,39 @@ double TreeScene::baseHeight() const
     return h + 6;
 }
 
+void TreeScene::regenerateLights()
+{
+    QRandomGenerator lrng(2025);
+    m_lights.clear();
+    for (int i = 0; i < m_s.lightCount; ++i) {
+        Light l;
+        l.pos = randomPointInTree(lrng, tiersFor(m_s.treeModel));
+        l.colorIdx = int(lrng.bounded(1000));
+        l.phase = lrng.generateDouble() * 2 * M_PI;
+        l.rate = 0.6 + lrng.generateDouble() * 0.8;
+        m_lights << l;
+    }
+}
+
 void TreeScene::update(double t, double dt)
 {
     Q_UNUSED(dt);
     m_time = t;
+}
+
+QVector<QColor> TreeScene::lightPalette() const
+{
+    switch (m_s.lightMode) {
+    case TreeSettings::Calidas:
+        return { QColor("#ffd27a"), QColor("#ffb347"), QColor("#fff1c1"), QColor("#ffcc66") };
+    case TreeSettings::Frias:
+        return { QColor("#bfe9ff"), QColor("#7fd4ff"), QColor("#ffffff"), QColor("#9fb8ff") };
+    case TreeSettings::ColorUnico:
+        return { m_s.lightColor };
+    default:
+        return { QColor("#ff3b3b"), QColor("#ffd23f"), QColor("#3b8bff"),
+                 QColor("#3bff6e"), QColor("#ff5ce1"), QColor("#ff9a3b") };
+    }
 }
 
 void TreeScene::paint(QPainter &p, double t) const
@@ -162,6 +228,7 @@ void TreeScene::paintTreeLayer(QPainter &p, double t) const
     p.setBrush(tg);
     p.drawRoundedRect(trunk, 3, 3);
     paintTree(p);
+    paintLights(p, t);
     if (m_s.showStar)
         paintStar(p, t);
 }
@@ -209,6 +276,37 @@ void TreeScene::paintTree(QPainter &p) const
         p.fillPath(path, shine);
 
         p.restore();
+    }
+}
+
+void TreeScene::paintLights(QPainter &p, double t) const
+{
+    const QVector<QColor> pal = lightPalette();
+    const double sf = m_s.blinkSpeed * 0.55;
+    p.setPen(Qt::NoPen);
+    for (const Light &l : m_lights) {
+        const QColor c = pal[l.colorIdx % pal.size()];
+        double b = 0.0;
+        if (m_iconMode)
+            b = 1.0;
+        else if (m_s.lightsOn)
+            b = 0.2 + 0.8 * (0.5 + 0.5 * std::sin(t * sf * l.rate + l.phase));
+
+        if (b > 0.05) {
+            const double gr = 11.0;
+            QRadialGradient g(l.pos, gr);
+            g.setColorAt(0, withAlpha(c, 0.75 * b));
+            g.setColorAt(0.4, withAlpha(c, 0.25 * b));
+            g.setColorAt(1, withAlpha(c, 0));
+            p.setBrush(g);
+            p.drawEllipse(l.pos, gr, gr);
+        }
+        p.setBrush(m_s.lightsOn || m_iconMode ? mix(c.darker(260), c.lighter(115), b) : c.darker(280));
+        p.drawEllipse(l.pos, 2.6, 2.6);
+        if (b > 0.6) {
+            p.setBrush(QColor(255, 255, 255, int(255 * (b - 0.6) / 0.4)));
+            p.drawEllipse(l.pos, 1.1, 1.1);
+        }
     }
 }
 
