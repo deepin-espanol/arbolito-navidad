@@ -228,9 +228,13 @@ void TreeScene::paintTreeLayer(QPainter &p, double t) const
     p.setBrush(tg);
     p.drawRoundedRect(trunk, 3, 3);
     paintTree(p);
+    if (m_s.showGarland)
+        paintGarland(p, t);
     paintLights(p, t);
     if (m_s.showStar)
         paintStar(p, t);
+    if (m_s.showGifts)
+        paintGifts(p);
 }
 
 void TreeScene::paintTree(QPainter &p) const
@@ -276,6 +280,29 @@ void TreeScene::paintTree(QPainter &p) const
         p.fillPath(path, shine);
 
         p.restore();
+    }
+}
+
+void TreeScene::paintGarland(QPainter &p, double t) const
+{
+    p.setPen(Qt::NoPen);
+    const QVector<Tier> &tiers = tiersFor(m_s.treeModel);
+    const QColor bead = m_s.garlandColor;
+    for (int i = 0; i < tiers.size(); ++i) {
+        const Tier &tr = tiers[i];
+        const double h = tr.bottom - tr.top;
+        const double fa = 0.38, fb = 0.82;
+        const QPointF a(CX - halfWidthAt(tr, fa), tr.top + h * fa);
+        const QPointF b(CX + halfWidthAt(tr, fb), tr.top + h * fb);
+        const QPointF c((a.x() + b.x()) / 2, (a.y() + b.y()) / 2 + 20);
+        const int steps = int(QLineF(a, b).length() / 5.0);
+        for (int k = 0; k <= steps; ++k) {
+            const double u = double(k) / steps;
+            const QPointF pt = (1 - u) * (1 - u) * a + 2 * (1 - u) * u * c + u * u * b;
+            const double shimmer = m_iconMode ? 1.0 : 0.6 + 0.4 * std::sin(t * 4 + k * 0.7 + i);
+            p.setBrush(withAlpha(bead, 0.55 + 0.45 * shimmer));
+            p.drawEllipse(pt, 1.7, 1.7);
+        }
     }
 }
 
@@ -360,6 +387,56 @@ void TreeScene::paintStar(QPainter &p, double t) const
     p.setPen(QPen(sc.darker(180), 1.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     p.setBrush(fill);
     p.drawPath(star);
+}
+
+void TreeScene::paintGifts(QPainter &p) const
+{
+    auto gift = [&p](const QRectF &r, const QColor &box, const QColor &ribbon) {
+        QLinearGradient g(r.topLeft(), r.bottomRight());
+        g.setColorAt(0, box.lighter(135));
+        g.setColorAt(1, box.darker(140));
+        p.setPen(QPen(box.darker(200), 0.8));
+        p.setBrush(g);
+        p.drawRoundedRect(r, 2, 2);
+        const QRectF lid(r.left() - 2, r.top(), r.width() + 4, qMax(5.0, r.height() * 0.24));
+        p.setBrush(box.lighter(112));
+        p.drawRoundedRect(lid, 2, 2);
+
+        const double rw = qMax(3.0, r.width() * 0.14);
+        p.setPen(Qt::NoPen);
+        p.setBrush(ribbon);
+        p.drawRect(QRectF(r.center().x() - rw / 2, r.top(), rw, r.height()));
+        p.drawRect(QRectF(lid.left(), lid.center().y() - rw / 2.5, lid.width(), rw / 1.25));
+
+        const QPointF k(r.center().x(), r.top());
+        p.setPen(QPen(ribbon.darker(160), 0.8));
+        p.setBrush(ribbon.lighter(110));
+        p.save();
+        p.translate(k);
+        p.rotate(-25);
+        p.drawEllipse(QRectF(-rw * 2.2, -rw * 0.8, rw * 2.2, rw * 1.6));
+        p.rotate(50);
+        p.drawEllipse(QRectF(0, -rw * 0.8, rw * 2.2, rw * 1.6));
+        p.restore();
+        p.setBrush(ribbon.darker(115));
+        p.drawEllipse(k, rw * 0.55, rw * 0.55);
+    };
+
+    const QRectF boxes[] = { QRectF(50, kGroundY - 18, 26, 18), QRectF(76, kGroundY - 30, 40, 30),
+                             QRectF(164, kGroundY - 34, 42, 34), QRectF(208, kGroundY - 20, 28, 20) };
+    if (m_s.giftsMulticolor) {
+        gift(boxes[0], QColor("#1e88e5"), QColor("#ffffff"));
+        gift(boxes[1], QColor("#d32f2f"), QColor("#ffd54f"));
+        gift(boxes[2], QColor("#fbc02d"), QColor("#c62828"));
+        gift(boxes[3], QColor("#8e24aa"), QColor("#e0e0e0"));
+    } else {
+        // Un solo color con distintos tonos y cintas doradas / blancas
+        const QColor c = m_s.giftColor;
+        gift(boxes[0], c.lighter(125), QColor("#ffffff"));
+        gift(boxes[1], c, QColor("#ffd54f"));
+        gift(boxes[2], c.darker(115), QColor("#fff3e0"));
+        gift(boxes[3], c.lighter(140), QColor("#ffd54f"));
+    }
 }
 
 void TreeScene::paintTexts(QPainter &p) const

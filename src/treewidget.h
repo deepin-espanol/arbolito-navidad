@@ -36,7 +36,9 @@ private:
     void paintTreeLayer(QPainter &p, double t) const;
     void paintStar(QPainter &p, double t) const;
     void paintTree(QPainter &p) const;
+    void paintGarland(QPainter &p, double t) const;
     void paintLights(QPainter &p, double t) const;
+    void paintGifts(QPainter &p) const;
     void paintTexts(QPainter &p) const;
 
     QVector<QColor> lightPalette() const;
