@@ -144,6 +144,8 @@ void TreeScene::setSettings(const TreeSettings &s)
     m_s = s;
     if (first || old.lightCount != s.lightCount)
         regenerateLights();
+    if (first || old.ornamentCount != s.ornamentCount)
+        regenerateOrnaments();
 }
 
 double TreeScene::baseHeight() const
@@ -167,6 +169,30 @@ void TreeScene::regenerateLights()
         l.phase = lrng.generateDouble() * 2 * M_PI;
         l.rate = 0.6 + lrng.generateDouble() * 0.8;
         m_lights << l;
+    }
+}
+
+void TreeScene::regenerateOrnaments()
+{
+    // Posiciones fijas (semilla) y separadas entre sí para que no se encimen.
+    QRandomGenerator rng(1224);
+    m_ornaments.clear();
+    for (int i = 0; i < m_s.ornamentCount; ++i) {
+        Ornament o;
+        for (int tries = 0; tries < 40; ++tries) {
+            o.pos = randomPointInTree(rng, tiersFor(m_s.treeModel));
+            bool ok = true;
+            for (const Ornament &other : std::as_const(m_ornaments))
+                if (QLineF(o.pos, other.pos).length() < 19) {
+                    ok = false;
+                    break;
+                }
+            if (ok)
+                break;
+        }
+        o.colorIdx = int(rng.bounded(1000));
+        o.radius = 5.5 + rng.generateDouble() * 2.0;
+        m_ornaments << o;
     }
 }
 
@@ -230,6 +256,8 @@ void TreeScene::paintTreeLayer(QPainter &p, double t) const
     paintTree(p);
     if (m_s.showGarland)
         paintGarland(p, t);
+    if (m_s.showOrnaments)
+        paintOrnaments(p);
     paintLights(p, t);
     if (m_s.showStar)
         paintStar(p, t);
@@ -304,6 +332,55 @@ void TreeScene::paintGarland(QPainter &p, double t) const
             p.drawEllipse(pt, 1.7, 1.7);
         }
     }
+}
+
+void TreeScene::drawOrnament(QPainter &p, const QPointF &c, double r, int colorIdx) const
+{
+    static const QColor kBalls[] = { QColor("#d32f2f"), QColor("#ffc107"), QColor("#1e88e5"),
+                                     QColor("#cfd8dc"), QColor("#8e24aa"), QColor("#f06292") };
+    QPainterPath circle;
+    circle.addEllipse(c, r, r);
+
+    QColor col = kBalls[colorIdx % int(std::size(kBalls))];
+    if (!m_s.ornamentMulticolor) {
+        // Un solo color, con pequeñas variaciones de tono para que no se vea plano.
+        col = m_s.ornamentColor;
+        col = (colorIdx % 3 == 0) ? col.lighter(118) : (colorIdx % 3 == 1 ? col.darker(112) : col);
+    }
+    QRadialGradient g(c - QPointF(r * 0.35, r * 0.4), r * 1.4);
+    g.setColorAt(0, col.lighter(170));
+    g.setColorAt(0.45, col);
+    g.setColorAt(1, col.darker(200));
+    p.setPen(QPen(col.darker(230), 0.6));
+    p.setBrush(g);
+    p.drawPath(circle);
+
+    // Brillo
+    QRadialGradient gloss(c - QPointF(r * 0.38, r * 0.45), r * 0.55);
+    gloss.setColorAt(0, QColor(255, 255, 255, 200));
+    gloss.setColorAt(1, QColor(255, 255, 255, 0));
+    p.setPen(Qt::NoPen);
+    p.setBrush(gloss);
+    p.drawEllipse(c - QPointF(r * 0.38, r * 0.45), r * 0.55, r * 0.55);
+
+    // Gancho dorado
+    const QRectF cap(c.x() - r * 0.28, c.y() - r - r * 0.22, r * 0.56, r * 0.34);
+    QLinearGradient cg(cap.topLeft(), cap.topRight());
+    cg.setColorAt(0, QColor("#a07a1c"));
+    cg.setColorAt(0.45, QColor("#ffe082"));
+    cg.setColorAt(1, QColor("#8d6e1a"));
+    p.setBrush(cg);
+    p.drawRoundedRect(cap, 1, 1);
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(QColor("#9e9e9e"), qMax(0.6, r * 0.08)));
+    p.drawEllipse(QPointF(c.x(), cap.top() - r * 0.12), r * 0.14, r * 0.14);
+}
+
+void TreeScene::paintOrnaments(QPainter &p) const
+{
+    const double sizeK = m_s.ornamentSize / 100.0;
+    for (const Ornament &o : m_ornaments)
+        drawOrnament(p, o.pos, o.radius * sizeK, o.colorIdx);
 }
 
 void TreeScene::paintLights(QPainter &p, double t) const

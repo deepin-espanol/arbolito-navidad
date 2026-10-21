@@ -30,13 +30,17 @@ public:
 
 private:
     struct Light { QPointF pos; int colorIdx; double phase; double rate; };
+    struct Ornament { QPointF pos; int colorIdx; double radius; };
 
     void regenerateLights();
+    void regenerateOrnaments();
 
     void paintTreeLayer(QPainter &p, double t) const;
+    void drawOrnament(QPainter &p, const QPointF &c, double r, int colorIdx) const;
     void paintStar(QPainter &p, double t) const;
     void paintTree(QPainter &p) const;
     void paintGarland(QPainter &p, double t) const;
+    void paintOrnaments(QPainter &p) const;
     void paintLights(QPainter &p, double t) const;
     void paintGifts(QPainter &p) const;
     void paintTexts(QPainter &p) const;
@@ -45,6 +49,7 @@ private:
 
     TreeSettings m_s;
     QVector<Light> m_lights;
+    QVector<Ornament> m_ornaments;
     double m_time = 0.0;
     bool m_iconMode = false;
     bool m_initialized = false;
