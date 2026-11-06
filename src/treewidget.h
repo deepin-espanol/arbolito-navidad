@@ -28,15 +28,22 @@ public:
 
     static QPixmap renderIcon(const TreeSettings &s, int size);
 
+    // Imágenes de las bolas (se cargan una sola vez).
+    static const QImage &deepinLogo();
+    static const QImage &raccoonFace();
+    static QImage loadBallImage(const QString &path);
+
 private:
     struct Light { QPointF pos; int colorIdx; double phase; double rate; };
+    enum OrnamentKind { Clasica, Logo, Mapache, Propia };
     struct Ornament { QPointF pos; int colorIdx; double radius; };
 
     void regenerateLights();
     void regenerateOrnaments();
+    OrnamentKind ornamentKind(int index) const;
 
     void paintTreeLayer(QPainter &p, double t) const;
-    void drawOrnament(QPainter &p, const QPointF &c, double r, int colorIdx) const;
+    void drawOrnament(QPainter &p, const QPointF &c, double r, OrnamentKind kind, int colorIdx) const;
     void paintStar(QPainter &p, double t) const;
     void paintTree(QPainter &p) const;
     void paintGarland(QPainter &p, double t) const;
@@ -52,6 +59,7 @@ private:
     QVector<Ornament> m_ornaments;
     double m_time = 0.0;
     bool m_iconMode = false;
+    QImage m_customImage;
     bool m_initialized = false;
 };
 

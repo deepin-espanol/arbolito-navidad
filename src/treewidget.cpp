@@ -2,6 +2,9 @@
 
 #include <QApplication>
 #include <QDate>
+#include <QFileInfo>
+#include <QImageReader>
+#include <QSvgRenderer>
 #include <QGuiApplication>
 #include <QMouseEvent>
 #include <QPainter>
@@ -132,6 +135,17 @@ QPointF randomPointInTree(QRandomGenerator &rng, const QVector<Tier> &tiers)
     return QPointF(x, y);
 }
 
+// Recorta la imagen al cuadrado central y la deja de un tamaño cómodo.
+QImage squareCrop(const QImage &src, int size)
+{
+    if (src.isNull())
+        return {};
+    const int side = qMin(src.width(), src.height());
+    const QImage sq = src.copy((src.width() - side) / 2, (src.height() - side) / 2, side, side);
+    return sq.scaled(size, size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+        .convertToFormat(QImage::Format_ARGB32_Premultiplied);
+}
+
 } // namespace
 
 // ───────────────────────────── TreeScene ─────────────────────────────
@@ -146,6 +160,8 @@ void TreeScene::setSettings(const TreeSettings &s)
         regenerateLights();
     if (first || old.ornamentCount != s.ornamentCount)
         regenerateOrnaments();
+    if (first || old.ornamentImage != s.ornamentImage)
+        m_customImage = loadBallImage(s.ornamentImage);
 }
 
 double TreeScene::baseHeight() const
@@ -194,6 +210,117 @@ void TreeScene::regenerateOrnaments()
         o.radius = 5.5 + rng.generateDouble() * 2.0;
         m_ornaments << o;
     }
+}
+
+TreeScene::OrnamentKind TreeScene::ornamentKind(int index) const
+{
+    switch (m_s.ornamentStyle) {
+    case TreeSettings::BolasLogo:
+        return Logo;
+    case TreeSettings::BolasMapache:
+        return Mapache;
+    case TreeSettings::BolasClasicas:
+        return Clasica;
+    case TreeSettings::BolasImagen:
+        return m_customImage.isNull() ? Clasica : Propia;
+    default: {
+        static const OrnamentKind mix[] = { Logo, Mapache, Clasica };
+        return mix[index % 3];
+    }
+    }
+}
+
+const QImage &TreeScene::deepinLogo()
+{
+    static QImage img;
+    static bool tried = false;
+    if (tried)
+        return img;
+    tried = true;
+
+    const QStringList candidates = {
+        QStringLiteral("/usr/share/icons/bloom-classic/places/128/deepin-launcher.svg"),
+        QStringLiteral("/usr/share/icons/bloom-classic/places/256/deepin-launcher.svg"),
+        QStringLiteral("/usr/share/icons/bloom-classic-dark/places/128/deepin-launcher.svg"),
+        QStringLiteral("/usr/share/icons/bloom-classic/places/64/deepin-launcher.svg"),
+    };
+    for (const QString &path : candidates) {
+        if (!QFileInfo::exists(path))
+            continue;
+        QSvgRenderer r(path);
+        if (!r.isValid())
+            continue;
+        img = QImage(160, 160, QImage::Format_ARGB32_Premultiplied);
+        img.fill(Qt::transparent);
+        QPainter p(&img);
+        r.render(&p, QRectF(0, 0, 160, 160));
+        return img;
+    }
+
+    // Respaldo: bola azul con un remolino blanco dibujado a mano.
+    img = QImage(160, 160, QImage::Format_ARGB32_Premultiplied);
+    img.fill(Qt::transparent);
+    QPainter p(&img);
+    p.setRenderHint(QPainter::Antialiasing);
+    QLinearGradient g(0, 0, 0, 160);
+    g.setColorAt(0, QColor("#00abff"));
+    g.setColorAt(1, QColor("#0163fa"));
+    p.setPen(QPen(Qt::white, 8));
+    p.setBrush(g);
+    p.drawEllipse(QRectF(6, 6, 148, 148));
+    p.setBrush(Qt::NoBrush);
+    for (int i = 0; i < 3; ++i) {
+        p.setPen(QPen(QColor(255, 255, 255, 230 - i * 50), 9 - i * 2, Qt::SolidLine, Qt::RoundCap));
+        const double rr = 52 - i * 15;
+        p.drawArc(QRectF(80 - rr, 80 - rr, 2 * rr, 2 * rr), (40 + i * 70) * 16, 230 * 16);
+    }
+    return img;
+}
+
+const QImage &TreeScene::raccoonFace()
+{
+    static QImage img;
+    static bool tried = false;
+    if (tried)
+        return img;
+    tried = true;
+
+    // El mapache, mascota de Deepin, viene en uno de los fondos de pantalla del sistema.
+    QImageReader reader(QStringLiteral("/usr/share/wallpapers/deepin/deepin_raccoon.jpg"));
+    const QSize full = reader.size();
+    if (full.isValid()) {
+        // Zona de la cara (proporcional, para no depender de la resolución exacta).
+        const int side = int(full.width() * 0.172);
+        const QRect face(int(full.width() * 0.418), int(full.height() * 0.352), side, side);
+        reader.setClipRect(face);
+        reader.setScaledSize(QSize(160, 160));
+        img = reader.read().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    }
+    if (img.isNull())
+        img = deepinLogo();   // si no está el fondo, usar el logo
+    return img;
+}
+
+QImage TreeScene::loadBallImage(const QString &path)
+{
+    if (path.isEmpty() || !QFileInfo::exists(path))
+        return {};
+    if (path.endsWith(QLatin1String(".svg"), Qt::CaseInsensitive)) {
+        QSvgRenderer r(path);
+        if (!r.isValid())
+            return {};
+        QImage img(160, 160, QImage::Format_ARGB32_Premultiplied);
+        img.fill(Qt::white);
+        QPainter p(&img);
+        r.render(&p, QRectF(0, 0, 160, 160));
+        return img;
+    }
+    QImageReader reader(path);
+    reader.setAutoTransform(true);
+    const QSize sz = reader.size();
+    if (sz.isValid() && qMax(sz.width(), sz.height()) > 1200)
+        reader.setScaledSize(sz.scaled(800, 800, Qt::KeepAspectRatio));
+    return squareCrop(reader.read(), 160);
 }
 
 void TreeScene::update(double t, double dt)
@@ -334,26 +461,49 @@ void TreeScene::paintGarland(QPainter &p, double t) const
     }
 }
 
-void TreeScene::drawOrnament(QPainter &p, const QPointF &c, double r, int colorIdx) const
+void TreeScene::drawOrnament(QPainter &p, const QPointF &c, double r, OrnamentKind kind, int colorIdx) const
 {
     static const QColor kBalls[] = { QColor("#d32f2f"), QColor("#ffc107"), QColor("#1e88e5"),
                                      QColor("#cfd8dc"), QColor("#8e24aa"), QColor("#f06292") };
     QPainterPath circle;
     circle.addEllipse(c, r, r);
 
-    QColor col = kBalls[colorIdx % int(std::size(kBalls))];
-    if (!m_s.ornamentMulticolor) {
-        // Un solo color, con pequeñas variaciones de tono para que no se vea plano.
-        col = m_s.ornamentColor;
-        col = (colorIdx % 3 == 0) ? col.lighter(118) : (colorIdx % 3 == 1 ? col.darker(112) : col);
+    if (kind == Clasica) {
+        QColor col = kBalls[colorIdx % int(std::size(kBalls))];
+        if (!m_s.ornamentMulticolor) {
+            // Un solo color, con pequeñas variaciones de tono para que no se vea plano.
+            col = m_s.ornamentColor;
+            col = (colorIdx % 3 == 0) ? col.lighter(118) : (colorIdx % 3 == 1 ? col.darker(112) : col);
+        }
+        QRadialGradient g(c - QPointF(r * 0.35, r * 0.4), r * 1.4);
+        g.setColorAt(0, col.lighter(170));
+        g.setColorAt(0.45, col);
+        g.setColorAt(1, col.darker(200));
+        p.setPen(QPen(col.darker(230), 0.6));
+        p.setBrush(g);
+        p.drawPath(circle);
+    } else {
+        const QImage &img = kind == Logo ? deepinLogo() : (kind == Mapache ? raccoonFace() : m_customImage);
+        // El logo ya es redondo (con borde blanco): se dibuja un poco más grande para
+        // que su círculo coincida con la bola. Las fotos se recortan en círculo.
+        const double k = kind == Logo ? 1.06 : 1.0;
+        p.save();
+        p.setClipPath(circle);
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        if (kind != Logo)
+            p.fillPath(circle, Qt::white);
+        p.drawImage(QRectF(c.x() - r * k, c.y() - r * k, 2 * r * k, 2 * r * k), img);
+        // Volumen: sombra hacia el borde inferior derecho
+        QRadialGradient shade(c - QPointF(r * 0.3, r * 0.35), r * 1.5);
+        shade.setColorAt(0.0, QColor(255, 255, 255, 0));
+        shade.setColorAt(0.6, QColor(0, 0, 0, 0));
+        shade.setColorAt(1.0, QColor(0, 0, 0, 120));
+        p.fillPath(circle, shade);
+        p.restore();
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(QColor("#e0b84f"), qMax(0.8, r * 0.09)));
+        p.drawPath(circle);
     }
-    QRadialGradient g(c - QPointF(r * 0.35, r * 0.4), r * 1.4);
-    g.setColorAt(0, col.lighter(170));
-    g.setColorAt(0.45, col);
-    g.setColorAt(1, col.darker(200));
-    p.setPen(QPen(col.darker(230), 0.6));
-    p.setBrush(g);
-    p.drawPath(circle);
 
     // Brillo
     QRadialGradient gloss(c - QPointF(r * 0.38, r * 0.45), r * 0.55);
@@ -379,8 +529,13 @@ void TreeScene::drawOrnament(QPainter &p, const QPointF &c, double r, int colorI
 void TreeScene::paintOrnaments(QPainter &p) const
 {
     const double sizeK = m_s.ornamentSize / 100.0;
-    for (const Ornament &o : m_ornaments)
-        drawOrnament(p, o.pos, o.radius * sizeK, o.colorIdx);
+    for (int i = 0; i < m_ornaments.size(); ++i) {
+        const Ornament &o = m_ornaments[i];
+        const OrnamentKind kind = ornamentKind(i);
+        // Las bolas con imagen son un poco más grandes para que se distinga el dibujo.
+        const double r = o.radius * sizeK * (kind == Clasica ? 1.0 : 1.45);
+        drawOrnament(p, o.pos, r, kind, o.colorIdx);
+    }
 }
 
 void TreeScene::paintLights(QPainter &p, double t) const
