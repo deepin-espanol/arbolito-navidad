@@ -25,6 +25,7 @@ public:
     double baseHeight() const;
     void update(double t, double dt);
     void paint(QPainter &p, double t) const;
+    void burst(const QPointF &pos);
 
     static QPixmap renderIcon(const TreeSettings &s, int size);
 
@@ -37,8 +38,11 @@ private:
     struct Light { QPointF pos; int colorIdx; double phase; double rate; };
     enum OrnamentKind { Clasica, Logo, Mapache, Propia };
     struct Ornament { QPointF pos; int colorIdx; double radius; };
+    struct Flake { QPointF pos; double radius; double speed; double phase; bool front; };
+    struct Spark { QPointF pos; QPointF vel; double life; QColor color; };
 
     void regenerateLights();
+    void regenerateSnow();
     void regenerateOrnaments();
     OrnamentKind ornamentKind(int index) const;
 
@@ -50,6 +54,8 @@ private:
     void paintOrnaments(QPainter &p) const;
     void paintLights(QPainter &p, double t) const;
     void paintGifts(QPainter &p) const;
+    void paintSnow(QPainter &p, bool front) const;
+    void paintSparks(QPainter &p) const;
     void paintTexts(QPainter &p) const;
 
     QVector<QColor> lightPalette() const;
@@ -57,6 +63,9 @@ private:
     TreeSettings m_s;
     QVector<Light> m_lights;
     QVector<Ornament> m_ornaments;
+    QVector<Flake> m_flakes;
+    QVector<Spark> m_sparks;
+    double m_wiggle = 0.0;
     double m_time = 0.0;
     bool m_iconMode = false;
     QImage m_customImage;

@@ -153,6 +153,7 @@ QImage squareCrop(const QImage &src, int size)
 void TreeScene::setSettings(const TreeSettings &s)
 {
     const TreeSettings old = m_s;
+    const double oldH = baseHeight();
     const bool first = !m_initialized;
     m_initialized = true;
     m_s = s;
@@ -162,6 +163,8 @@ void TreeScene::setSettings(const TreeSettings &s)
         regenerateOrnaments();
     if (first || old.ornamentImage != s.ornamentImage)
         m_customImage = loadBallImage(s.ornamentImage);
+    if (first || old.treeSnow() != s.treeSnow() || old.snowAmount != s.snowAmount || oldH != baseHeight())
+        regenerateSnow();
 }
 
 double TreeScene::baseHeight() const
@@ -323,10 +326,66 @@ QImage TreeScene::loadBallImage(const QString &path)
     return squareCrop(reader.read(), 160);
 }
 
+void TreeScene::regenerateSnow()
+{
+    m_flakes.clear();
+    if (!m_s.treeSnow() || m_iconMode)
+        return;
+    auto *rng = QRandomGenerator::global();
+    const double h = baseHeight();
+    for (int i = 0; i < m_s.snowAmount; ++i) {
+        Flake f;
+        f.front = rng->bounded(3) != 0;
+        f.radius = f.front ? 1.2 + rng->generateDouble() * 2.0 : 0.8 + rng->generateDouble() * 1.2;
+        f.speed = (f.front ? 22 : 12) + rng->generateDouble() * 22;
+        f.phase = rng->generateDouble() * 2 * M_PI;
+        f.pos = QPointF(rng->generateDouble() * kWidth, rng->generateDouble() * h);
+        m_flakes << f;
+    }
+}
+
 void TreeScene::update(double t, double dt)
 {
-    Q_UNUSED(dt);
     m_time = t;
+    const double h = baseHeight();
+    auto *rng = QRandomGenerator::global();
+    for (Flake &f : m_flakes) {
+        f.pos.ry() += f.speed * dt;
+        f.pos.rx() += std::sin(t * 1.3 + f.phase) * 10.0 * dt;
+        if (f.pos.y() > h + 4) {
+            f.pos = QPointF(rng->generateDouble() * kWidth, -4);
+        }
+        if (f.pos.x() < -4) f.pos.rx() += kWidth + 8;
+        if (f.pos.x() > kWidth + 4) f.pos.rx() -= kWidth + 8;
+    }
+
+    for (Spark &s : m_sparks) {
+        s.vel.ry() += 180 * dt;
+        s.pos += s.vel * dt;
+        s.life -= dt * 1.1;
+    }
+    m_sparks.erase(std::remove_if(m_sparks.begin(), m_sparks.end(),
+                                  [](const Spark &s) { return s.life <= 0; }),
+                   m_sparks.end());
+
+    m_wiggle *= std::exp(-dt * 2.8);
+}
+
+void TreeScene::burst(const QPointF &pos)
+{
+    const QVector<QColor> pal = lightPalette();
+    auto *rng = QRandomGenerator::global();
+    for (int i = 0; i < 36; ++i) {
+        const double ang = rng->generateDouble() * 2 * M_PI;
+        const double sp = 60 + rng->generateDouble() * 140;
+        Spark s;
+        s.pos = pos;
+        s.vel = QPointF(std::cos(ang) * sp, std::sin(ang) * sp - 60);
+        s.life = 0.7 + rng->generateDouble() * 0.5;
+        s.color = rng->bounded(3) == 0 ? QColor("#fff8e1") : pal[rng->bounded(pal.size())];
+        m_sparks << s;
+    }
+    m_wiggle = 3.0;
 }
 
 QVector<QColor> TreeScene::lightPalette() const
@@ -348,10 +407,22 @@ void TreeScene::paint(QPainter &p, double t) const
 {
     p.setRenderHint(QPainter::Antialiasing);
 
-    paintTreeLayer(p, t);
-
     if (!m_iconMode)
+        paintSnow(p, false);
+
+    p.save();
+    const double angle = m_wiggle * std::sin(t * 16.0);
+    p.translate(CX, kGroundY);
+    p.rotate(angle);
+    p.translate(-CX, -kGroundY);
+    paintTreeLayer(p, t);
+    p.restore();
+
+    if (!m_iconMode) {
         paintTexts(p);
+        paintSnow(p, true);
+        paintSparks(p);
+    }
 }
 
 void TreeScene::paintTreeLayer(QPainter &p, double t) const
@@ -671,6 +742,32 @@ void TreeScene::paintGifts(QPainter &p) const
     }
 }
 
+void TreeScene::paintSnow(QPainter &p, bool front) const
+{
+    p.setPen(Qt::NoPen);
+    for (const Flake &f : m_flakes) {
+        if (f.front != front)
+            continue;
+        p.setBrush(QColor(255, 255, 255, front ? 225 : 140));
+        p.drawEllipse(f.pos, f.radius, f.radius);
+    }
+}
+
+void TreeScene::paintSparks(QPainter &p) const
+{
+    p.setPen(Qt::NoPen);
+    for (const Spark &s : m_sparks) {
+        const double a = qBound(0.0, s.life, 1.0);
+        const double rad = 2.0 + 3.0 * a;
+        QRadialGradient g(s.pos, rad * 2);
+        g.setColorAt(0, withAlpha(QColor(255, 255, 255), a));
+        g.setColorAt(0.3, withAlpha(s.color, a));
+        g.setColorAt(1, withAlpha(s.color, 0));
+        p.setBrush(g);
+        p.drawEllipse(s.pos, rad * 2, rad * 2);
+    }
+}
+
 void TreeScene::paintTexts(QPainter &p) const
 {
     double y = kTreeBottom;
@@ -825,6 +922,8 @@ void TreeWidget::mouseMoveEvent(QMouseEvent *e)
 void TreeWidget::mouseReleaseEvent(QMouseEvent *e)
 {
     if (e->button() == Qt::LeftButton) {
+        if (m_pressed && !m_dragging)
+            m_scene.burst(e->position() / scaleFactor());
         m_pressed = false;
         m_dragging = false;
         m_manualDrag = false;
