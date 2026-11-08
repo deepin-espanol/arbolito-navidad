@@ -30,8 +30,14 @@ const QVector<Tier> &tiersFor(int model)
         { 100.0, 228.0, 94.0 },
         { 165.0, 305.0, 126.0 },
     };
-    Q_UNUSED(model);   // por ahora hay un solo modelo
-    return classic;
+    static const QVector<Tier> tall = {   // abeto alto y delgado
+        { 50.0, 112.0, 36.0 },
+        { 82.0, 158.0, 52.0 },
+        { 122.0, 206.0, 68.0 },
+        { 166.0, 256.0, 84.0 },
+        { 212.0, 305.0, 100.0 },
+    };
+    return model == TreeSettings::ModeloAlto ? tall : classic;
 }
 
 double halfWidthAt(const Tier &t, double frac)
@@ -157,9 +163,10 @@ void TreeScene::setSettings(const TreeSettings &s)
     const bool first = !m_initialized;
     m_initialized = true;
     m_s = s;
-    if (first || old.lightCount != s.lightCount)
+    const bool shapeChanged = old.treeModel != s.treeModel;
+    if (first || shapeChanged || old.lightCount != s.lightCount)
         regenerateLights();
-    if (first || old.ornamentCount != s.ornamentCount)
+    if (first || shapeChanged || old.ornamentCount != s.ornamentCount)
         regenerateOrnaments();
     if (first || old.ornamentImage != s.ornamentImage)
         m_customImage = loadBallImage(s.ornamentImage);
