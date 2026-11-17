@@ -40,6 +40,19 @@ const QVector<Tier> &tiersFor(int model)
     return model == TreeSettings::ModeloAlto ? tall : classic;
 }
 
+QPainterPath scallopPath(const Tier &t)
+{
+    const int n = 4 + int(t.half / 32.0);
+    const double w = 2.0 * t.half / n;
+    QPainterPath p;
+    p.moveTo(CX - t.half, t.bottom);
+    for (int i = 0; i < n; ++i) {
+        const double x0 = CX - t.half + i * w;
+        p.quadTo(x0 + w / 2.0, t.bottom + 11.0, x0 + w, t.bottom);
+    }
+    return p;
+}
+
 double halfWidthAt(const Tier &t, double frac)
 {
     return t.half * std::pow(qBound(0.0, frac, 1.0), 1.2) * 0.9;
@@ -464,16 +477,34 @@ void TreeScene::paintTreeLayer(QPainter &p, double t) const
     if (m_s.showOrnaments)
         paintOrnaments(p);
     paintLights(p, t);
+    if (m_s.groundSnow)
+        paintGroundSnow(p);
     if (m_s.showStar)
         paintStar(p, t);
     if (m_s.showGifts)
         paintGifts(p);
 }
 
+void TreeScene::paintGroundSnow(QPainter &p) const
+{
+    QPainterPath mound;
+    mound.moveTo(8, kGroundY + 6);
+    mound.cubicTo(30, kGroundY - 12, 110, kGroundY - 9, CX, kGroundY - 8);
+    mound.cubicTo(170, kGroundY - 9, 250, kGroundY - 12, 272, kGroundY + 6);
+    mound.closeSubpath();
+    QLinearGradient g(0, kGroundY - 12, 0, kGroundY + 6);
+    g.setColorAt(0, QColor("#ffffff"));
+    g.setColorAt(1, QColor("#cfdff0"));
+    p.setPen(QPen(QColor(160, 190, 220, 160), 1.0));
+    p.setBrush(g);
+    p.drawPath(mound);
+}
+
 void TreeScene::paintTree(QPainter &p) const
 {
     const QColor base = m_s.treeColor;
     const QVector<Tier> &tiers = tiersFor(m_s.treeModel);
+    const bool snowy = m_s.branchSnow;
     for (int i = tiers.size() - 1; i >= 0; --i) {
         const Tier &t = tiers[i];
         const QPainterPath path = tierPath(t);
@@ -512,7 +543,41 @@ void TreeScene::paintTree(QPainter &p) const
         shine.setColorAt(0.5, QColor(255, 255, 255, 0));
         p.fillPath(path, shine);
 
+        if (snowy) {
+            // Nieve en la punta del piso y sobre la ladera izquierda
+            QPainterPath cap;
+            cap.moveTo(CX - 60, t.top - 4);
+            cap.lineTo(CX + 60, t.top - 4);
+            for (int k = 0; k <= 12; ++k) {
+                const double x = CX + 60 - k * 10.0;
+                cap.lineTo(x, t.top + 13 + 2.5 * std::sin(k * 1.7));
+            }
+            cap.closeSubpath();
+            p.fillPath(cap, QColor(255, 255, 255, 235));
+            QPainterPath slope;
+            slope.moveTo(CX, t.top);
+            slope.quadTo(CX - t.half * 0.45, t.top + h * 0.55, CX - t.half, t.bottom);
+            p.setPen(QPen(QColor(255, 255, 255, 200), 3.5, Qt::SolidLine, Qt::RoundCap));
+            p.setBrush(Qt::NoBrush);
+            p.drawPath(slope);
+        }
         p.restore();
+
+        if (snowy) {
+            // Borde de nieve en los festones, con su sombra azulada y algunas gotas
+            const QPainterPath band = scallopPath(t);
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(QColor(150, 185, 225, 170), 7, Qt::SolidLine, Qt::RoundCap));
+            p.drawPath(band.translated(0, 1.8));
+            p.setPen(QPen(QColor(255, 255, 255), 5.5, Qt::SolidLine, Qt::RoundCap));
+            p.drawPath(band);
+            p.setPen(Qt::NoPen);
+            p.setBrush(Qt::white);
+            const int n = 4 + int(t.half / 32.0);
+            const double w = 2.0 * t.half / n;
+            for (int k = 0; k < n; k += 2)
+                p.drawEllipse(QPointF(CX - t.half + k * w + w / 2, t.bottom + 8.5), 2.0, 3.2);
+        }
     }
 }
 
