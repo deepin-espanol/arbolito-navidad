@@ -40,6 +40,19 @@ const QVector<Tier> &tiersFor(int model)
     return model == TreeSettings::ModeloAlto ? tall : classic;
 }
 
+// Espiral: cono de 5,5 vueltas que gira lentamente.
+constexpr double kSpiralTop = 66.0, kSpiralBottom = 290.0, kSpiralRadius = 112.0, kSpiralTurns = 5.0;
+
+QPointF spiralPoint(double u, double t, double phase, double *depth)
+{
+    const double y = kSpiralBottom - u * (kSpiralBottom - kSpiralTop);
+    const double r = kSpiralRadius * (1.0 - u) + 3.0;
+    const double th = u * kSpiralTurns * 2 * M_PI + t * 0.35 + phase;
+    if (depth)
+        *depth = std::cos(th);
+    return QPointF(CX + r * std::sin(th), y + r * 0.24 * std::cos(th));
+}
+
 QPainterPath scallopPath(const Tier &t)
 {
     const int n = 4 + int(t.half / 32.0);
@@ -447,6 +460,8 @@ void TreeScene::paint(QPainter &p, double t) const
 
 void TreeScene::paintTreeLayer(QPainter &p, double t) const
 {
+    const int model = m_s.treeModel;
+
     // Sombra en el suelo
     if (!m_iconMode) {
         QRadialGradient sh(QPointF(CX, kGroundY), 120);
@@ -461,28 +476,130 @@ void TreeScene::paintTreeLayer(QPainter &p, double t) const
         p.restore();
     }
 
-    // Tronco
-    const QColor bark = m_s.trunkColor;
-    QRectF trunk(CX - 14, 295, 28, kGroundY - 295);
-    QLinearGradient tg(trunk.topLeft(), trunk.topRight());
-    tg.setColorAt(0, bark.darker(140));
-    tg.setColorAt(0.4, bark.lighter(115));
-    tg.setColorAt(1, bark.darker(175));
-    p.setPen(Qt::NoPen);
-    p.setBrush(tg);
-    p.drawRoundedRect(trunk, 3, 3);
-    paintTree(p);
-    if (m_s.showGarland)
-        paintGarland(p, t);
-    if (m_s.showOrnaments)
-        paintOrnaments(p);
-    paintLights(p, t);
+    if (model == TreeSettings::ModeloEspiral) {
+        paintSpiral(p, t);
+    } else {
+        // Tronco
+        const QColor bark = m_s.trunkColor;
+        QRectF trunk(CX - 14, 295, 28, kGroundY - 295);
+        QLinearGradient tg(trunk.topLeft(), trunk.topRight());
+        tg.setColorAt(0, bark.darker(140));
+        tg.setColorAt(0.4, bark.lighter(115));
+        tg.setColorAt(1, bark.darker(175));
+        p.setPen(Qt::NoPen);
+        p.setBrush(tg);
+        p.drawRoundedRect(trunk, 3, 3);
+        paintTree(p);
+        if (m_s.showGarland)
+            paintGarland(p, t);
+        if (m_s.showOrnaments)
+            paintOrnaments(p);
+        paintLights(p, t);
+    }
     if (m_s.groundSnow)
         paintGroundSnow(p);
     if (m_s.showStar)
         paintStar(p, t);
     if (m_s.showGifts)
         paintGifts(p);
+}
+
+void TreeScene::paintSpiral(QPainter &p, double t) const
+{
+    const QColor base = m_s.treeColor;
+    const QVector<QColor> pal = lightPalette();
+    const double sizeK = m_s.ornamentSize / 100.0;
+    const double sf = m_s.blinkSpeed * 0.55;
+    const double tt = m_iconMode ? 0.0 : t * m_s.spiralSpeed / 3.0;   // spiralPoint gira 0,35 rad/s con tt
+
+    // Halo del cono
+    QPainterPath cone;
+    cone.moveTo(CX, kSpiralTop - 6);
+    cone.lineTo(CX - kSpiralRadius - 6, kSpiralBottom + 8);
+    cone.lineTo(CX + kSpiralRadius + 6, kSpiralBottom + 8);
+    cone.closeSubpath();
+    QLinearGradient cg(0, kSpiralTop, 0, kSpiralBottom);
+    cg.setColorAt(0, withAlpha(base.lighter(150), 0.0));
+    cg.setColorAt(1, withAlpha(base.lighter(130), 0.09));
+    p.setPen(Qt::NoPen);
+    p.setBrush(cg);
+    p.drawPath(cone);
+
+    // Base: un pequeño pie
+    p.setBrush(QColor("#5d4037"));
+    p.drawRoundedRect(QRectF(CX - 10, kSpiralBottom + 6, 20, kGroundY - kSpiralBottom - 6), 3, 3);
+
+    constexpr int steps = 420;
+    for (int pass = 0; pass < 2; ++pass) {
+        const bool front = pass == 1;
+        // Cinta principal
+        for (int k = 0; k < steps; ++k) {
+            double d0, d1;
+            const QPointF a = spiralPoint(double(k) / steps, tt, 0, &d0);
+            const QPointF b = spiralPoint(double(k + 1) / steps, tt, 0, &d1);
+            if ((d0 >= 0) != front)
+                continue;
+            const double z = (d0 + 1) / 2;
+            const double w = (2.0 + 3.2 * z) * (1.0 - 0.45 * double(k) / steps);
+            QColor c = mix(base.darker(230), base.lighter(150), z);
+            if (!front)
+                c.setAlphaF(0.6f);
+            p.setPen(QPen(c, w, Qt::SolidLine, Qt::RoundCap));
+            p.drawLine(a, b);
+        }
+        // Guirnalda dorada en la cara opuesta
+        if (m_s.showGarland) {
+            p.setPen(Qt::NoPen);
+            for (int k = 0; k < 160; ++k) {
+                double d;
+                const QPointF pt = spiralPoint(k / 160.0, tt, M_PI, &d);
+                if ((d >= 0) != front)
+                    continue;
+                p.setBrush(withAlpha(m_s.garlandColor, front ? 0.95 : 0.45));
+                p.drawEllipse(pt, front ? 1.8 : 1.2, front ? 1.8 : 1.2);
+            }
+        }
+        // Bolas colgando de la cinta
+        if (m_s.showOrnaments) {
+            for (int i = 0; i < m_ornaments.size(); ++i) {
+                double d;
+                const double u = 0.04 + 0.9 * (i + 0.5) / m_ornaments.size();
+                const QPointF pt = spiralPoint(u, tt, 0.4, &d);
+                if ((d >= 0) != front)
+                    continue;
+                const OrnamentKind kind = ornamentKind(i);
+                const double r = m_ornaments[i].radius * sizeK * (kind == Clasica ? 1.0 : 1.35) * (0.75 + 0.25 * (d + 1) / 2);
+                drawOrnament(p, pt + QPointF(0, r + 2), r, kind, m_ornaments[i].colorIdx);
+                if (!front) {   // las de atrás, un poco más oscuras
+                    p.setPen(Qt::NoPen);
+                    p.setBrush(QColor(0, 0, 0, 70));
+                    p.drawEllipse(pt + QPointF(0, r + 2), r, r);
+                }
+            }
+        }
+        // Luces sobre la cinta
+        p.setPen(Qt::NoPen);
+        for (int i = 0; i < m_lights.size(); ++i) {
+            const Light &l = m_lights[i];
+            double d;
+            const QPointF pt = spiralPoint((i + 0.5) / m_lights.size(), tt, -0.25, &d);
+            if ((d >= 0) != front)
+                continue;
+            const QColor c = pal[l.colorIdx % pal.size()];
+            double b = m_iconMode ? 1.0 : (m_s.lightsOn ? 0.2 + 0.8 * (0.5 + 0.5 * std::sin(t * sf * l.rate + l.phase)) : 0.0);
+            if (!front)
+                b *= 0.45;
+            if (b > 0.05) {
+                QRadialGradient g(pt, 10);
+                g.setColorAt(0, withAlpha(c, 0.75 * b));
+                g.setColorAt(1, withAlpha(c, 0));
+                p.setBrush(g);
+                p.drawEllipse(pt, 10, 10);
+            }
+            p.setBrush(m_s.lightsOn || m_iconMode ? mix(c.darker(260), c.lighter(115), b) : c.darker(280));
+            p.drawEllipse(pt, 2.4, 2.4);
+        }
+    }
 }
 
 void TreeScene::paintGroundSnow(QPainter &p) const
