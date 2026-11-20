@@ -47,6 +47,7 @@ private:
     OrnamentKind ornamentKind(int index) const;
 
     void paintTreeLayer(QPainter &p, double t) const;
+    void paintPixelated(QPainter &p, double t) const;
     void paintSpiral(QPainter &p, double t) const;
     void paintGroundSnow(QPainter &p) const;
     void drawOrnament(QPainter &p, const QPointF &c, double r, OrnamentKind kind, int colorIdx) const;
@@ -72,6 +73,7 @@ private:
     bool m_iconMode = false;
     QImage m_customImage;
     bool m_initialized = false;
+    mutable bool m_pixelPass = false;   // dibujando la capa de baja resolución (pixel art)
 };
 
 // Ventana flotante, sin bordes y transparente que muestra la escena.

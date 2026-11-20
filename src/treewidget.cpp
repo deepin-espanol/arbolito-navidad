@@ -448,7 +448,10 @@ void TreeScene::paint(QPainter &p, double t) const
     p.translate(CX, kGroundY);
     p.rotate(angle);
     p.translate(-CX, -kGroundY);
-    paintTreeLayer(p, t);
+    if (m_s.treeModel == TreeSettings::ModeloPixel && !m_iconMode)
+        paintPixelated(p, t);
+    else
+        paintTreeLayer(p, t);
     p.restore();
 
     if (!m_iconMode) {
@@ -463,7 +466,7 @@ void TreeScene::paintTreeLayer(QPainter &p, double t) const
     const int model = m_s.treeModel;
 
     // Sombra en el suelo
-    if (!m_iconMode) {
+    if (!m_iconMode && !m_pixelPass) {
         QRadialGradient sh(QPointF(CX, kGroundY), 120);
         sh.setColorAt(0, QColor(0, 0, 0, 70));
         sh.setColorAt(1, QColor(0, 0, 0, 0));
@@ -502,6 +505,33 @@ void TreeScene::paintTreeLayer(QPainter &p, double t) const
         paintStar(p, t);
     if (m_s.showGifts)
         paintGifts(p);
+}
+
+void TreeScene::paintPixelated(QPainter &p, double t) const
+{
+    // Se dibuja el árbol en baja resolución, se reduce la paleta y se amplía sin suavizar.
+    const double px = qBound(3, m_s.pixelSize, 8);
+    QImage img(int(std::ceil(kWidth / px)), int(std::ceil(kTreeBottom / px)), QImage::Format_ARGB32);
+    img.fill(Qt::transparent);
+    {
+        QPainter q(&img);
+        q.scale(1.0 / px, 1.0 / px);
+        m_pixelPass = true;
+        paintTreeLayer(q, t);
+        m_pixelPass = false;
+    }
+    auto level = [](int v) { return qBound(0, (v * 6 + 127) / 255 * 255 / 6, 255); };
+    for (int y = 0; y < img.height(); ++y) {
+        auto *line = reinterpret_cast<QRgb *>(img.scanLine(y));
+        for (int x = 0; x < img.width(); ++x) {
+            const QRgb c = line[x];
+            line[x] = qAlpha(c) < 120 ? 0 : qRgba(level(qRed(c)), level(qGreen(c)), level(qBlue(c)), 255);
+        }
+    }
+    p.save();
+    p.setRenderHint(QPainter::SmoothPixmapTransform, false);
+    p.drawImage(QRectF(0, 0, img.width() * px, img.height() * px), img);
+    p.restore();
 }
 
 void TreeScene::paintSpiral(QPainter &p, double t) const
@@ -821,8 +851,9 @@ void TreeScene::paintLights(QPainter &p, double t) const
             p.drawEllipse(l.pos, gr, gr);
         }
         p.setBrush(m_s.lightsOn || m_iconMode ? mix(c.darker(260), c.lighter(115), b) : c.darker(280));
-        p.drawEllipse(l.pos, 2.6, 2.6);
-        if (b > 0.6) {
+        const double core = m_pixelPass ? 4.5 : 2.6;   // en pixel art, un "píxel" de luz
+        p.drawEllipse(l.pos, core, core);
+        if (b > 0.6 && !m_pixelPass) {
             p.setBrush(QColor(255, 255, 255, int(255 * (b - 0.6) / 0.4)));
             p.drawEllipse(l.pos, 1.1, 1.1);
         }
