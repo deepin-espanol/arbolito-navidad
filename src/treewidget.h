@@ -50,6 +50,7 @@ private:
     void paintPixelated(QPainter &p, double t) const;
     void paintSpiral(QPainter &p, double t) const;
     void paintGroundSnow(QPainter &p) const;
+    void paintRaccoon(QPainter &p, double t) const;
     void drawOrnament(QPainter &p, const QPointF &c, double r, OrnamentKind kind, int colorIdx) const;
     void paintStar(QPainter &p, double t) const;
     void paintTree(QPainter &p) const;

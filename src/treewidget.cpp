@@ -505,6 +505,8 @@ void TreeScene::paintTreeLayer(QPainter &p, double t) const
         paintStar(p, t);
     if (m_s.showGifts)
         paintGifts(p);
+    if (m_s.showRaccoon && !m_iconMode)
+        paintRaccoon(p, t);
 }
 
 void TreeScene::paintPixelated(QPainter &p, double t) const
@@ -647,11 +649,160 @@ void TreeScene::paintGroundSnow(QPainter &p) const
     p.drawPath(mound);
 }
 
+void TreeScene::paintRaccoon(QPainter &p, double t) const
+{
+    // Mapache de Deepin (dibujo vectorial) con camiseta azul y gorro de Santa.
+    const QColor fur("#c9a27e"), furDark("#6b4a35"), cream("#fbe9d7"), mask("#5b3d2b");
+    const QColor shirt("#1e6ff0");
+    const double bob = std::sin(t * 2.4) * 1.2;
+
+    p.save();
+    p.translate(34, kGroundY);
+
+    // Sombra
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(0, 0, 0, 60));
+    p.drawEllipse(QPointF(0, 0), 16, 3);
+
+    // Cola rayada
+    QPainterPath tail;
+    tail.moveTo(-4, -12);
+    tail.cubicTo(-22, -12, -27, -28, -17, -40);
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(fur, 8, Qt::SolidLine, Qt::RoundCap));
+    p.drawPath(tail);
+    QPen stripes(furDark, 8, Qt::CustomDashLine, Qt::FlatCap);
+    stripes.setDashPattern({ 0.5, 0.6 });
+    p.setPen(stripes);
+    p.drawPath(tail);
+
+    // Patas
+    p.setPen(Qt::NoPen);
+    p.setBrush(furDark);
+    p.drawEllipse(QPointF(-6, -2), 5, 3);
+    p.drawEllipse(QPointF(6, -2), 5, 3);
+
+    // Cuerpo con camiseta
+    QLinearGradient sg(-11, -26, 11, -4);
+    sg.setColorAt(0, shirt.lighter(130));
+    sg.setColorAt(1, shirt.darker(130));
+    p.setBrush(sg);
+    p.drawRoundedRect(QRectF(-11, -27, 22, 24), 8, 8);
+    p.setRenderHint(QPainter::SmoothPixmapTransform);
+    p.drawImage(QRectF(-4.5, -20, 9, 9), deepinLogo());
+
+    // Brazos (el derecho saluda)
+    auto arm = [&](double x, double angle) {
+        p.save();
+        p.translate(x, -22);
+        p.rotate(angle);
+        p.setBrush(shirt.darker(110));
+        p.drawRoundedRect(QRectF(0, -3, 11, 6), 3, 3);
+        p.setBrush(fur);
+        p.drawEllipse(QPointF(12, 0), 3.2, 3.2);
+        p.restore();
+    };
+    arm(-9, 115);
+    arm(9, -125 + 20 * std::sin(t * 4.0));
+
+    // Cabeza
+    p.translate(0, bob * 0.5);
+    p.rotate(std::sin(t * 1.7) * 4);
+    auto ear = [&](double sx) {
+        QPainterPath e;
+        e.moveTo(sx * 9, -50);
+        e.lineTo(sx * 19, -60);
+        e.lineTo(sx * 16, -43);
+        e.closeSubpath();
+        p.setBrush(fur.darker(108));
+        p.drawPath(e);
+        QPainterPath in;
+        in.moveTo(sx * 11, -49);
+        in.lineTo(sx * 17, -56);
+        in.lineTo(sx * 15, -46);
+        in.closeSubpath();
+        p.setBrush(furDark);
+        p.drawPath(in);
+    };
+    ear(-1);
+    ear(1);
+
+    QRadialGradient hg(QPointF(-4, -46), 22);
+    hg.setColorAt(0, fur.lighter(120));
+    hg.setColorAt(1, fur.darker(115));
+    p.setBrush(hg);
+    p.drawEllipse(QPointF(0, -40), 17, 13.5);
+
+    // Antifaz
+    for (double sx : { -1.0, 1.0 }) {
+        p.save();
+        p.translate(sx * 7, -42);
+        p.rotate(sx * 18);
+        p.setBrush(mask);
+        p.drawEllipse(QPointF(0, 0), 6.5, 4.6);
+        p.restore();
+    }
+    // Hocico
+    p.setBrush(cream);
+    p.drawEllipse(QPointF(0, -35), 8, 6);
+
+    // Ojos (parpadea de vez en cuando)
+    const bool blink = std::fmod(t, 4.3) < 0.14;
+    for (double sx : { -1.0, 1.0 }) {
+        const QPointF e(sx * 7, -42.5);
+        if (blink) {
+            p.setPen(QPen(Qt::black, 1.2, Qt::SolidLine, Qt::RoundCap));
+            p.drawLine(e - QPointF(2.2, 0), e + QPointF(2.2, 0));
+            p.setPen(Qt::NoPen);
+        } else {
+            p.setBrush(Qt::white);
+            p.drawEllipse(e, 2.6, 2.8);
+            p.setBrush(QColor("#2b1d14"));
+            p.drawEllipse(e + QPointF(0.3, 0.3), 1.7, 1.9);
+            p.setBrush(Qt::white);
+            p.drawEllipse(e + QPointF(-0.5, -0.8), 0.6, 0.6);
+        }
+    }
+    // Nariz y boca
+    p.setBrush(QColor("#2b1d14"));
+    p.drawEllipse(QPointF(0, -37.5), 2.4, 1.7);
+    p.setPen(QPen(QColor("#2b1d14"), 0.9, Qt::SolidLine, Qt::RoundCap));
+    p.setBrush(QColor("#e57373"));
+    QPainterPath mouth;
+    mouth.moveTo(-3, -34.5);
+    mouth.quadTo(0, -30.5, 3, -34.5);
+    mouth.closeSubpath();
+    p.drawPath(mouth);
+    // Mejillas
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(255, 138, 128, 90));
+    p.drawEllipse(QPointF(-11, -36), 2.6, 1.6);
+    p.drawEllipse(QPointF(11, -36), 2.6, 1.6);
+
+    // Gorro de Santa
+    QPainterPath hat;
+    hat.moveTo(-12, -50);
+    hat.cubicTo(-8, -66, 6, -72, 16, -64);
+    hat.cubicTo(10, -62, 9, -57, 12, -50);
+    hat.closeSubpath();
+    QLinearGradient rg(-12, -70, 12, -50);
+    rg.setColorAt(0, QColor("#ef5350"));
+    rg.setColorAt(1, QColor("#b71c1c"));
+    p.setBrush(rg);
+    p.drawPath(hat);
+    p.setBrush(Qt::white);
+    p.drawRoundedRect(QRectF(-14, -53, 28, 5.5), 2.7, 2.7);
+    p.drawEllipse(QPointF(16.5, -64), 3.3, 3.3);
+
+    p.restore();
+}
+
 void TreeScene::paintTree(QPainter &p) const
 {
     const QColor base = m_s.treeColor;
     const QVector<Tier> &tiers = tiersFor(m_s.treeModel);
     const bool snowy = m_s.branchSnow;
+    const bool deepin = m_s.treeModel == TreeSettings::ModeloDeepin;
     for (int i = tiers.size() - 1; i >= 0; --i) {
         const Tier &t = tiers[i];
         const QPainterPath path = tierPath(t);
@@ -668,7 +819,9 @@ void TreeScene::paintTree(QPainter &p) const
         // Textura: filas de "ramitas" dentro del piso
         p.save();
         p.setClipPath(path);
-        p.setPen(QPen(withAlpha(base.darker(200), 0.55), 1.6, Qt::SolidLine, Qt::RoundCap));
+        // En el modelo Deepin las ramitas son "olas" claras, como el remolino del logo.
+        p.setPen(deepin ? QPen(QColor(255, 255, 255, 80), 1.8, Qt::SolidLine, Qt::RoundCap)
+                        : QPen(withAlpha(base.darker(200), 0.55), 1.6, Qt::SolidLine, Qt::RoundCap));
         p.setBrush(Qt::NoBrush);
         const double h = t.bottom - t.top;
         for (double frac : { 0.42, 0.72 }) {
@@ -890,6 +1043,22 @@ void TreeScene::paintStar(QPainter &p, double t) const
             p.rotate(30);
         }
         p.restore();
+    }
+
+    if (m_s.topper == TreeSettings::PuntaLogoDeepin) {
+        // Logo de Deepin en la punta, con un anillo brillante
+        const double lr = 19.0;
+        p.setPen(Qt::NoPen);
+        p.setBrush(withAlpha(sc.lighter(150), 0.6 + 0.3 * pulse));
+        p.drawEllipse(c, lr + 2.5, lr + 2.5);
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        p.drawImage(QRectF(c.x() - lr * 1.06, c.y() - lr * 1.06, 2 * lr * 1.06, 2 * lr * 1.06), deepinLogo());
+        QRadialGradient gloss(c - QPointF(lr * 0.4, lr * 0.45), lr * 0.6);
+        gloss.setColorAt(0, QColor(255, 255, 255, 170));
+        gloss.setColorAt(1, QColor(255, 255, 255, 0));
+        p.setBrush(gloss);
+        p.drawEllipse(c - QPointF(lr * 0.4, lr * 0.45), lr * 0.6, lr * 0.6);
+        return;
     }
 
     QPainterPath star;
