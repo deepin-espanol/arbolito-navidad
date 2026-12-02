@@ -37,7 +37,17 @@ const QVector<Tier> &tiersFor(int model)
         { 166.0, 256.0, 84.0 },
         { 212.0, 305.0, 100.0 },
     };
-    return model == TreeSettings::ModeloAlto ? tall : classic;
+    static const QVector<Tier> realistic = {   // franjas del abeto realista
+        { 46.0, 125.0, 50.0 },
+        { 80.0, 190.0, 82.0 },
+        { 135.0, 250.0, 106.0 },
+        { 190.0, 298.0, 122.0 },
+    };
+    if (model == TreeSettings::ModeloAlto)
+        return tall;
+    if (model == TreeSettings::ModeloRealista)
+        return realistic;
+    return classic;
 }
 
 // Espiral: cono de 5,5 vueltas que gira lentamente.
@@ -482,17 +492,24 @@ void TreeScene::paintTreeLayer(QPainter &p, double t) const
     if (model == TreeSettings::ModeloEspiral) {
         paintSpiral(p, t);
     } else {
-        // Tronco
-        const QColor bark = m_s.trunkColor;
-        QRectF trunk(CX - 14, 295, 28, kGroundY - 295);
-        QLinearGradient tg(trunk.topLeft(), trunk.topRight());
-        tg.setColorAt(0, bark.darker(140));
-        tg.setColorAt(0.4, bark.lighter(115));
-        tg.setColorAt(1, bark.darker(175));
-        p.setPen(Qt::NoPen);
-        p.setBrush(tg);
-        p.drawRoundedRect(trunk, 3, 3);
-        paintTree(p);
+        if (model == TreeSettings::ModeloRealista) {
+            p.save();
+            p.setRenderHint(QPainter::SmoothPixmapTransform);
+            p.drawImage(QRectF(0, 0, kWidth, kTreeBottom), realisticTree());
+            p.restore();
+        } else {
+            // Tronco
+            const QColor bark = m_s.trunkColor;
+            QRectF trunk(CX - 14, 295, 28, kGroundY - 295);
+            QLinearGradient tg(trunk.topLeft(), trunk.topRight());
+            tg.setColorAt(0, bark.darker(140));
+            tg.setColorAt(0.4, bark.lighter(115));
+            tg.setColorAt(1, bark.darker(175));
+            p.setPen(Qt::NoPen);
+            p.setBrush(tg);
+            p.drawRoundedRect(trunk, 3, 3);
+            paintTree(p);
+        }
         if (m_s.showGarland)
             paintGarland(p, t);
         if (m_s.showOrnaments)
@@ -632,6 +649,170 @@ void TreeScene::paintSpiral(QPainter &p, double t) const
             p.drawEllipse(pt, 2.4, 2.4);
         }
     }
+}
+
+const QImage &TreeScene::realisticTree() const
+{
+    // Generar el abeto cuesta unos cientos de milisegundos: se guarda y solo se
+    // rehace si cambian sus colores o la densidad (compartido con los iconos).
+    static QImage cache;
+    static QString cacheKey;
+    const QString key = QStringLiteral("%1|%2|%3").arg(m_s.treeColor.rgba()).arg(m_s.trunkColor.rgba()).arg(m_s.needleDensity);
+    if (key == cacheKey && !cache.isNull())
+        return cache;
+    cacheKey = key;
+
+    constexpr double k = 3.0;   // resolución extra para que se vea nítido al agrandarlo
+    cache = QImage(int(kWidth * k), int(kTreeBottom * k), QImage::Format_ARGB32_Premultiplied);
+    cache.fill(Qt::transparent);
+    QPainter p(&cache);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.scale(k, k);
+
+    const QColor base = m_s.treeColor;
+    const QColor bark = m_s.trunkColor;
+    const double dens = qBound(50, m_s.needleDensity, 150) / 100.0;
+    QRandomGenerator rng(1977);
+    auto rnd = [&rng](double a, double b) { return a + (b - a) * rng.generateDouble(); };
+    auto bez = [](const QPointF &a, const QPointF &c, const QPointF &b, double t) {
+        return (1 - t) * (1 - t) * a + 2 * (1 - t) * t * c + t * t * b;
+    };
+    auto tangent = [](const QPointF &a, const QPointF &c, const QPointF &b, double t) {
+        const QPointF d = 2 * (1 - t) * (c - a) + 2 * t * (b - c);
+        const double l = std::hypot(d.x(), d.y());
+        return l > 1e-6 ? d / l : QPointF(1, 0);
+    };
+    auto rotate = [](const QPointF &v, double ang) {
+        return QPointF(v.x() * std::cos(ang) - v.y() * std::sin(ang), v.x() * std::sin(ang) + v.y() * std::cos(ang));
+    };
+    auto normalized = [](QPointF v) {
+        const double l = std::hypot(v.x(), v.y());
+        return l > 1e-6 ? v / l : v;
+    };
+
+    // Tronco con corteza y tallo central
+    QPainterPath tp;
+    tp.moveTo(CX - 6, 225);
+    tp.lineTo(CX + 6, 225);
+    tp.lineTo(CX + 11, kGroundY);
+    tp.quadTo(CX, kGroundY + 3, CX - 11, kGroundY);
+    tp.closeSubpath();
+    QLinearGradient tg(CX - 11, 0, CX + 11, 0);
+    tg.setColorAt(0, bark.darker(170));
+    tg.setColorAt(0.35, bark.lighter(125));
+    tg.setColorAt(1, bark.darker(210));
+    p.setPen(Qt::NoPen);
+    p.setBrush(tg);
+    p.drawPath(tp);
+    p.setPen(QPen(withAlpha(bark.darker(260), 0.65), 0.7, Qt::SolidLine, Qt::RoundCap));
+    for (int i = 0; i < 18; ++i) {
+        const double y0 = rnd(300, 330);
+        const double x = CX + rnd(-8, 8);
+        p.drawLine(QPointF(x, y0), QPointF(x + rnd(-1, 1), y0 + rnd(4, 9)));
+    }
+    // Interior denso y oscuro: entre las ramas no se ve a través del árbol
+    QPainterPath core;
+    core.moveTo(CX, 52);
+    core.quadTo(CX - 36, 170, CX - 88, 284);
+    core.quadTo(CX, 300, CX + 88, 284);
+    core.quadTo(CX + 36, 170, CX, 52);
+    QRadialGradient cg(QPointF(CX - 20, 150), 170);
+    cg.setColorAt(0, base.darker(260));
+    cg.setColorAt(1, base.darker(380));
+    p.setPen(Qt::NoPen);
+    p.setBrush(cg);
+    p.drawPath(core);
+
+    // Ramas: verticilos alrededor del tronco, en 3D (las de atrás más oscuras)
+    struct Branch { QPointF a, c, b; double depth, len; };
+    QVector<Branch> branches;
+    const double apex = 44, baseY = 300, maxHalf = 124;
+    for (double y = apex + 5; y < baseY; y += rnd(4.5, 7.0) / dens) {
+        const double f = (y - apex) / (baseY - apex);
+        const double half = maxHalf * std::pow(f, 0.9) + 5;
+        const int n = 4 + int(f * 6 * dens);
+        const double phase = rnd(0, 2 * M_PI);
+        for (int i = 0; i < n; ++i) {
+            const double phi = phase + i * 2 * M_PI / n + rnd(-0.3, 0.3);
+            const double sx = std::sin(phi), depth = std::cos(phi);
+            const double len = half * rnd(0.8, 1.08);
+            const QPointF a(CX, y);
+            const QPointF b(CX + len * sx, y + len * rnd(0.16, 0.27) + 3 * depth);
+            const QPointF c(CX + len * sx * 0.55, y + len * 0.02 - 2);
+            branches << Branch { a, c, b, depth, len };
+        }
+    }
+    std::sort(branches.begin(), branches.end(), [](const Branch &x, const Branch &y) { return x.depth < y.depth; });
+
+    float baseH, baseS, baseV;
+    base.getHsvF(&baseH, &baseS, &baseV);
+    if (baseH < 0)
+        baseH = 0.38f;
+    auto needles = [&](const QPointF &a, const QPointF &c, const QPointF &b, double t0, double shade, double scale) {
+        const double len = QLineF(a, c).length() + QLineF(c, b).length();
+        const int steps = qMax(3, int(len / 1.25 * dens));
+        for (int j = 0; j <= steps; ++j) {
+            const double t = t0 + (1 - t0) * j / steps;
+            const QPointF pt = bez(a, c, b, t);
+            const QPointF tan = tangent(a, c, b, t);
+            for (int side = -1; side <= 1; side += 2) {
+                QPointF dir = rotate(tan, side * qDegreesToRadians(rnd(35, 70)));
+                dir.ry() += 0.35;   // las agujas caen un poco por su peso
+                dir = normalized(dir);
+                const double L = rnd(2.6, 4.6) * scale * (1.0 - 0.25 * t);
+                // Luz desde arriba a la izquierda; las puntas (brotes nuevos) más claras
+                const double light = 1.0 + 0.22 * (CX - pt.x()) / maxHalf - 0.12 * (pt.y() - 150) / 150;
+                const double v = baseV * shade * (0.72 + 0.45 * t) * light * rnd(0.85, 1.15);
+                const double sat = baseS * rnd(0.85, 1.1) * (1.0 - 0.12 * t);
+                const double h = baseH + rnd(-0.015, 0.015) - 0.02 * t;
+                const QColor col = QColor::fromHsvF(float(std::fmod(h + 1.0, 1.0)), float(qBound(0.0, sat, 1.0)),
+                                                    float(qBound(0.0, v, 1.0)), float(rnd(0.75, 1.0)));
+                p.setPen(QPen(col, rnd(0.55, 0.9), Qt::SolidLine, Qt::RoundCap));
+                p.drawLine(pt, pt + dir * L);
+            }
+        }
+    };
+
+    p.setBrush(Qt::NoBrush);
+    for (const Branch &br : std::as_const(branches)) {
+        const double shade = 0.45 + 0.55 * (br.depth + 1) / 2;
+        QPainterPath twig;   // la rama se ve desde donde sale del follaje interior
+        twig.moveTo(bez(br.a, br.c, br.b, 0.3));
+        for (int j = 1; j <= 8; ++j)
+            twig.lineTo(bez(br.a, br.c, br.b, 0.3 + 0.7 * j / 8));
+        p.setPen(QPen(mix(bark.darker(150), base.darker(260), 0.5), 0.4 + 0.8 * shade));
+        p.drawPath(twig);
+        needles(br.a, br.c, br.b, 0.18, shade, 1.0);
+
+        const int subs = 2 + int(br.len / 28);
+        for (int k2 = 0; k2 < subs; ++k2) {
+            const double t0 = rnd(0.3, 0.88);
+            const QPointF o = bez(br.a, br.c, br.b, t0);
+            QPointF dir = rotate(tangent(br.a, br.c, br.b, t0), (k2 % 2 ? 1 : -1) * qDegreesToRadians(rnd(25, 50)));
+            dir.ry() += 0.25;
+            dir = normalized(dir);
+            const double sl = br.len * rnd(0.18, 0.32) * (1.0 - 0.4 * t0);
+            const QPointF e = o + dir * sl;
+            const QPointF m = (o + e) / 2 + QPointF(0, -sl * 0.1);
+            p.setPen(QPen(mix(bark.darker(150), base.darker(260), 0.5), 0.5));
+            p.drawLine(o, e);
+            needles(o, m, e, 0.0, shade, 0.85);
+        }
+    }
+
+    // Sombreado general (solo sobre lo pintado): interior más oscuro y luz cálida arriba
+    p.setCompositionMode(QPainter::CompositionMode_SourceAtop);
+    QRadialGradient inner(QPointF(CX, 200), 150);
+    inner.setColorAt(0, QColor(0, 0, 0, 80));
+    inner.setColorAt(0.5, QColor(0, 0, 0, 25));
+    inner.setColorAt(1, QColor(0, 0, 0, 0));
+    p.fillRect(QRectF(0, 0, kWidth, kTreeBottom), inner);
+    QLinearGradient sun(CX - 130, 40, CX + 130, 300);
+    sun.setColorAt(0, QColor(255, 248, 210, 45));
+    sun.setColorAt(0.5, QColor(0, 0, 0, 0));
+    sun.setColorAt(1, QColor(0, 0, 0, 55));
+    p.fillRect(QRectF(0, 0, kWidth, kTreeBottom), sun);
+    return cache;
 }
 
 void TreeScene::paintGroundSnow(QPainter &p) const
