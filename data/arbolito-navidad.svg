@@ -1,162 +1,195 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <defs>
-    <!-- Pisos del árbol: mitad izquierda iluminada, mitad derecha en sombra -->
-    <linearGradient id="piso1" x1="0" x2="1" y1="0" y2="0">
-      <stop offset="0" stop-color="#5fd17a"/>
-      <stop offset="0.5" stop-color="#3cb35c"/>
-      <stop offset="0.5" stop-color="#21894a"/>
-      <stop offset="1" stop-color="#17703c"/>
+<defs>
+    <linearGradient id="noche" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2d66a8"/>
+      <stop offset="1" stop-color="#11305a"/>
     </linearGradient>
-    <linearGradient id="piso2" x1="0" x2="1" y1="0" y2="0">
-      <stop offset="0" stop-color="#4cc46c"/>
-      <stop offset="0.5" stop-color="#2fa352"/>
-      <stop offset="0.5" stop-color="#1c7d43"/>
-      <stop offset="1" stop-color="#136536"/>
+    <linearGradient id="suelo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#cfe0f2"/>
     </linearGradient>
-    <linearGradient id="piso3" x1="0" x2="1" y1="0" y2="0">
-      <stop offset="0" stop-color="#3fb760"/>
-      <stop offset="0.5" stop-color="#259549"/>
-      <stop offset="0.5" stop-color="#17723d"/>
-      <stop offset="1" stop-color="#0f5a30"/>
-    </linearGradient>
-    <linearGradient id="maceta" x1="0" x2="1" y1="0" y2="0">
-      <stop offset="0" stop-color="#ef5350"/>
-      <stop offset="0.5" stop-color="#e53935"/>
-      <stop offset="0.5" stop-color="#c62828"/>
-      <stop offset="1" stop-color="#a51d1d"/>
-    </linearGradient>
-    <linearGradient id="oro" x1="0" x2="0" y1="0" y2="1">
-      <stop offset="0" stop-color="#fff1a8"/>
-      <stop offset="0.45" stop-color="#ffd23f"/>
-      <stop offset="1" stop-color="#f29d00"/>
-    </linearGradient>
-    <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#fff3b0" stop-opacity="0.95"/>
-      <stop offset="0.45" stop-color="#ffd54f" stop-opacity="0.45"/>
-      <stop offset="1" stop-color="#ffd54f" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="sombra" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#000" stop-opacity="0.32"/>
-      <stop offset="1" stop-color="#000" stop-opacity="0"/>
-    </radialGradient>
-    <!-- Bolas con brillo -->
-    <radialGradient id="bolaRoja" cx="0.35" cy="0.3" r="0.75">
-      <stop offset="0" stop-color="#ff8a80"/>
-      <stop offset="0.45" stop-color="#e53935"/>
-      <stop offset="1" stop-color="#8e1414"/>
-    </radialGradient>
-    <radialGradient id="bolaOro" cx="0.35" cy="0.3" r="0.75">
-      <stop offset="0" stop-color="#fff6c4"/>
-      <stop offset="0.45" stop-color="#ffc928"/>
-      <stop offset="1" stop-color="#b97800"/>
-    </radialGradient>
-    <radialGradient id="bolaAzul" cx="0.35" cy="0.3" r="0.75">
-      <stop offset="0" stop-color="#7fd0ff"/>
-      <stop offset="0.45" stop-color="#1e88ff"/>
-      <stop offset="1" stop-color="#0a4fc2"/>
-    </radialGradient>
-    <radialGradient id="bolaMorada" cx="0.35" cy="0.3" r="0.75">
-      <stop offset="0" stop-color="#e1a6f0"/>
-      <stop offset="0.45" stop-color="#ab47bc"/>
-      <stop offset="1" stop-color="#6a1b7a"/>
-    </radialGradient>
-    <radialGradient id="luz" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#fff" stop-opacity="1"/>
-      <stop offset="0.3" stop-color="#fff59d" stop-opacity="0.95"/>
-      <stop offset="1" stop-color="#ffd54f" stop-opacity="0"/>
-    </radialGradient>
   </defs>
-
-  <!-- Sombra en el suelo -->
-  <ellipse cx="64" cy="118" rx="34" ry="5.5" fill="url(#sombra)"/>
-
-  <!-- Tronco y maceta -->
-  <rect x="58" y="96" width="12" height="12" fill="#6d4c41"/>
-  <rect x="64" y="96" width="6" height="12" fill="#4e342e"/>
-  <path d="M47 104 H81 L77.5 118 Q77 120 75 120 H53 Q51 120 50.5 118 Z" fill="url(#maceta)"/>
-  <rect x="45" y="102" width="38" height="6" rx="3" fill="url(#oro)"/>
-  <circle cx="64" cy="112.5" r="2.2" fill="#ffd23f"/>
-
-  <!-- Piso de abajo -->
-  <path d="M64 50 C74 64 90 80 104 93 Q106 97 101 99 Q94 104 86 100 Q76 106 64 101 Q52 106 42 100 Q34 104 27 99 Q22 97 24 93 C38 80 54 64 64 50 Z" fill="url(#piso3)"/>
-  <!-- Sombra del piso del medio -->
-  <path d="M40 78 Q44 80 48 79 Q56 84 64 80 Q72 84 80 79 Q84 80 88 78 L87 81 Q84 84 80 83 Q72 88 64 84 Q56 88 48 83 Q44 84 41 81 Z" fill="#0b4424" opacity="0.35"/>
-
-  <!-- Piso del medio -->
-  <path d="M64 33 C72 45 84 58 95 69 Q97 73 92 75 Q86 79 80 76 Q72 81 64 77 Q56 81 48 76 Q42 79 36 75 Q31 73 33 69 C44 58 56 45 64 33 Z" fill="url(#piso2)"/>
-  <!-- Sombra del piso de arriba -->
-  <path d="M47 55 Q50 57 54 56 Q59 60 64 57 Q69 60 74 56 Q78 57 81 55 L80.5 58 Q78 61 74 60 Q69 64 64 61 Q59 64 54 60 Q50 61 47.5 58 Z" fill="#0b4424" opacity="0.35"/>
-
-  <!-- Piso de arriba -->
-  <path d="M64 18 C70 28 78 38 86 47 Q88 51 84 53 Q79 56 74 53 Q69 57 64 54 Q59 57 54 53 Q49 56 44 53 Q40 51 42 47 C50 38 58 28 64 18 Z" fill="url(#piso1)"/>
-
-  <!-- Guirnaldas de cuentas doradas -->
+  <rect x="4" y="4" width="120" height="120" rx="24" fill="url(#noche)"/>
   <g>
-    <circle cx="44.00" cy="62.60" r="1.7" fill="#c98a00"/><circle cx="44.00" cy="62.00" r="1.5" fill="#ffd54f"/>
-    <circle cx="48.08" cy="64.75" r="1.7" fill="#c98a00"/><circle cx="48.08" cy="64.15" r="1.5" fill="#ffd54f"/>
-    <circle cx="52.39" cy="66.37" r="1.7" fill="#c98a00"/><circle cx="52.39" cy="65.77" r="1.5" fill="#ffd54f"/>
-    <circle cx="56.88" cy="67.39" r="1.7" fill="#c98a00"/><circle cx="56.88" cy="66.79" r="1.5" fill="#ffd54f"/>
-    <circle cx="61.47" cy="67.74" r="1.7" fill="#c98a00"/><circle cx="61.47" cy="67.14" r="1.5" fill="#ffd54f"/>
-    <circle cx="66.06" cy="67.41" r="1.7" fill="#c98a00"/><circle cx="66.06" cy="66.81" r="1.5" fill="#ffd54f"/>
-    <circle cx="70.57" cy="66.45" r="1.7" fill="#c98a00"/><circle cx="70.57" cy="65.85" r="1.5" fill="#ffd54f"/>
-    <circle cx="74.93" cy="64.93" r="1.7" fill="#c98a00"/><circle cx="74.93" cy="64.33" r="1.5" fill="#ffd54f"/>
-    <circle cx="79.10" cy="62.96" r="1.7" fill="#c98a00"/><circle cx="79.10" cy="62.36" r="1.5" fill="#ffd54f"/>
-    <circle cx="83.06" cy="60.62" r="1.7" fill="#c98a00"/><circle cx="83.06" cy="60.02" r="1.5" fill="#ffd54f"/>
-    <circle cx="33.00" cy="87.60" r="1.7" fill="#c98a00"/><circle cx="33.00" cy="87.00" r="1.5" fill="#ffd54f"/>
-    <circle cx="37.23" cy="89.48" r="1.7" fill="#c98a00"/><circle cx="37.23" cy="88.88" r="1.5" fill="#ffd54f"/>
-    <circle cx="41.58" cy="91.06" r="1.7" fill="#c98a00"/><circle cx="41.58" cy="90.46" r="1.5" fill="#ffd54f"/>
-    <circle cx="46.03" cy="92.33" r="1.7" fill="#c98a00"/><circle cx="46.03" cy="91.73" r="1.5" fill="#ffd54f"/>
-    <circle cx="50.56" cy="93.25" r="1.7" fill="#c98a00"/><circle cx="50.56" cy="92.65" r="1.5" fill="#ffd54f"/>
-    <circle cx="55.13" cy="93.82" r="1.7" fill="#c98a00"/><circle cx="55.13" cy="93.22" r="1.5" fill="#ffd54f"/>
-    <circle cx="59.73" cy="94.03" r="1.7" fill="#c98a00"/><circle cx="59.73" cy="93.43" r="1.5" fill="#ffd54f"/>
-    <circle cx="64.33" cy="93.88" r="1.7" fill="#c98a00"/><circle cx="64.33" cy="93.28" r="1.5" fill="#ffd54f"/>
-    <circle cx="68.92" cy="93.39" r="1.7" fill="#c98a00"/><circle cx="68.92" cy="92.79" r="1.5" fill="#ffd54f"/>
-    <circle cx="73.45" cy="92.57" r="1.7" fill="#c98a00"/><circle cx="73.45" cy="91.97" r="1.5" fill="#ffd54f"/>
-    <circle cx="77.94" cy="91.43" r="1.7" fill="#c98a00"/><circle cx="77.94" cy="90.83" r="1.5" fill="#ffd54f"/>
-    <circle cx="82.32" cy="90.02" r="1.7" fill="#c98a00"/><circle cx="82.32" cy="89.42" r="1.5" fill="#ffd54f"/>
-    <circle cx="86.63" cy="88.35" r="1.7" fill="#c98a00"/><circle cx="86.63" cy="87.75" r="1.5" fill="#ffd54f"/>
-    <circle cx="90.83" cy="86.45" r="1.7" fill="#c98a00"/><circle cx="90.83" cy="85.85" r="1.5" fill="#ffd54f"/>
-    <circle cx="94.95" cy="84.33" r="1.7" fill="#c98a00"/><circle cx="94.95" cy="83.73" r="1.5" fill="#ffd54f"/>
+    <circle cx="104.0" cy="79.5" r="1.52" fill="#ffffff" opacity="0.5"/>
+    <circle cx="20.7" cy="31.5" r="0.96" fill="#ffffff" opacity="0.35"/>
+    <circle cx="14.0" cy="26.7" r="0.72" fill="#ffffff" opacity="0.5"/>
+    <circle cx="25.5" cy="55.0" r="1.52" fill="#ffffff" opacity="0.5"/>
+    <circle cx="24.2" cy="42.8" r="1.20" fill="#ffffff" opacity="0.5"/>
+    <circle cx="16.3" cy="93.9" r="1.20" fill="#ffffff" opacity="0.35"/>
+    <circle cx="98.5" cy="57.5" r="0.96" fill="#ffffff" opacity="0.5"/>
+    <circle cx="112.5" cy="85.6" r="0.96" fill="#ffffff" opacity="0.5"/>
+    <circle cx="16.9" cy="16.3" r="1.20" fill="#ffffff" opacity="0.5"/>
+    <circle cx="109.7" cy="51.6" r="1.20" fill="#ffffff" opacity="0.5"/>
+    <circle cx="22.1" cy="22.6" r="1.52" fill="#ffffff" opacity="0.35"/>
+    <circle cx="112.5" cy="65.3" r="0.72" fill="#ffffff" opacity="0.5"/>
+    <circle cx="104.9" cy="42.9" r="0.72" fill="#ffffff" opacity="0.7"/>
+    <circle cx="26.0" cy="46.6" r="0.96" fill="#ffffff" opacity="0.5"/>
   </g>
+  <!-- Suelo nevado, ajustado a las esquinas redondeadas -->
+  <path d="M6.67 111 Q34 103 64 106 Q96 108 124 100 A24 24 0 0 1 100 124 H28 A24 24 0 0 1 6.67 111 Z" fill="url(#suelo)"/>
+  <!-- Arbolito (icono de la app) -->
+  <g transform="translate(64 63) scale(0.9) translate(-64 -60)">
+      <defs>
+          <!-- Pisos del árbol: mitad izquierda iluminada, mitad derecha en sombra -->
+          <linearGradient id="piso1" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stop-color="#5fd17a"/>
+            <stop offset="0.5" stop-color="#3cb35c"/>
+            <stop offset="0.5" stop-color="#21894a"/>
+            <stop offset="1" stop-color="#17703c"/>
+          </linearGradient>
+          <linearGradient id="piso2" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stop-color="#4cc46c"/>
+            <stop offset="0.5" stop-color="#2fa352"/>
+            <stop offset="0.5" stop-color="#1c7d43"/>
+            <stop offset="1" stop-color="#136536"/>
+          </linearGradient>
+          <linearGradient id="piso3" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stop-color="#3fb760"/>
+            <stop offset="0.5" stop-color="#259549"/>
+            <stop offset="0.5" stop-color="#17723d"/>
+            <stop offset="1" stop-color="#0f5a30"/>
+          </linearGradient>
+          <linearGradient id="maceta" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stop-color="#ef5350"/>
+            <stop offset="0.5" stop-color="#e53935"/>
+            <stop offset="0.5" stop-color="#c62828"/>
+            <stop offset="1" stop-color="#a51d1d"/>
+          </linearGradient>
+          <linearGradient id="oro" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stop-color="#fff1a8"/>
+            <stop offset="0.45" stop-color="#ffd23f"/>
+            <stop offset="1" stop-color="#f29d00"/>
+          </linearGradient>
+          <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">
+            <stop offset="0" stop-color="#fff3b0" stop-opacity="0.95"/>
+            <stop offset="0.45" stop-color="#ffd54f" stop-opacity="0.45"/>
+            <stop offset="1" stop-color="#ffd54f" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="sombra" cx="0.5" cy="0.5" r="0.5">
+            <stop offset="0" stop-color="#000" stop-opacity="0.32"/>
+            <stop offset="1" stop-color="#000" stop-opacity="0"/>
+          </radialGradient>
+          <!-- Bolas con brillo -->
+          <radialGradient id="bolaRoja" cx="0.35" cy="0.3" r="0.75">
+            <stop offset="0" stop-color="#ff8a80"/>
+            <stop offset="0.45" stop-color="#e53935"/>
+            <stop offset="1" stop-color="#8e1414"/>
+          </radialGradient>
+          <radialGradient id="bolaOro" cx="0.35" cy="0.3" r="0.75">
+            <stop offset="0" stop-color="#fff6c4"/>
+            <stop offset="0.45" stop-color="#ffc928"/>
+            <stop offset="1" stop-color="#b97800"/>
+          </radialGradient>
+          <radialGradient id="bolaAzul" cx="0.35" cy="0.3" r="0.75">
+            <stop offset="0" stop-color="#7fd0ff"/>
+            <stop offset="0.45" stop-color="#1e88ff"/>
+            <stop offset="1" stop-color="#0a4fc2"/>
+          </radialGradient>
+          <radialGradient id="bolaMorada" cx="0.35" cy="0.3" r="0.75">
+            <stop offset="0" stop-color="#e1a6f0"/>
+            <stop offset="0.45" stop-color="#ab47bc"/>
+            <stop offset="1" stop-color="#6a1b7a"/>
+          </radialGradient>
+          <radialGradient id="luz" cx="0.5" cy="0.5" r="0.5">
+            <stop offset="0" stop-color="#fff" stop-opacity="1"/>
+            <stop offset="0.3" stop-color="#fff59d" stop-opacity="0.95"/>
+            <stop offset="1" stop-color="#ffd54f" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
 
-  <!-- Luces -->
-  <circle cx="57" cy="39" r="4" fill="url(#luz)"/>
-  <circle cx="73" cy="64" r="4" fill="url(#luz)"/>
-  <circle cx="44" cy="80" r="4" fill="url(#luz)"/>
-  <circle cx="88" cy="90" r="4" fill="url(#luz)"/>
-  <circle cx="60" cy="88" r="3.6" fill="url(#luz)"/>
+        <!-- Sombra en el suelo -->
+        <ellipse cx="64" cy="118" rx="34" ry="5.5" fill="url(#sombra)"/>
 
-  <!-- Bolas -->
-  <g>
-    <rect x="70.6" y="42.2" width="2.8" height="2.4" rx="0.6" fill="#d9a400"/>
-    <circle cx="72" cy="48" r="4.6" fill="url(#bolaRoja)"/>
-    <ellipse cx="70.4" cy="46.4" rx="1.4" ry="0.9" fill="#fff" opacity="0.8"/>
+        <!-- Tronco y maceta -->
+        <rect x="58" y="96" width="12" height="12" fill="#6d4c41"/>
+        <rect x="64" y="96" width="6" height="12" fill="#4e342e"/>
+        <path d="M47 104 H81 L77.5 118 Q77 120 75 120 H53 Q51 120 50.5 118 Z" fill="url(#maceta)"/>
+        <rect x="45" y="102" width="38" height="6" rx="3" fill="url(#oro)"/>
+        <circle cx="64" cy="112.5" r="2.2" fill="#ffd23f"/>
 
-    <rect x="49.6" y="63.4" width="2.8" height="2.4" rx="0.6" fill="#d9a400"/>
-    <circle cx="51" cy="69.6" r="5" fill="url(#bolaOro)"/>
-    <ellipse cx="49.3" cy="67.8" rx="1.5" ry="1" fill="#fff" opacity="0.85"/>
+        <!-- Piso de abajo -->
+        <path d="M64 50 C74 64 90 80 104 93 Q106 97 101 99 Q94 104 86 100 Q76 106 64 101 Q52 106 42 100 Q34 104 27 99 Q22 97 24 93 C38 80 54 64 64 50 Z" fill="url(#piso3)"/>
+        <!-- Sombra del piso del medio -->
+        <path d="M40 78 Q44 80 48 79 Q56 84 64 80 Q72 84 80 79 Q84 80 88 78 L87 81 Q84 84 80 83 Q72 88 64 84 Q56 88 48 83 Q44 84 41 81 Z" fill="#0b4424" opacity="0.35"/>
 
-    <rect x="80.6" y="64.8" width="2.8" height="2.4" rx="0.6" fill="#d9a400"/>
-    <circle cx="82" cy="71" r="4.4" fill="url(#bolaMorada)"/>
-    <ellipse cx="80.5" cy="69.4" rx="1.3" ry="0.85" fill="#fff" opacity="0.8"/>
+        <!-- Piso del medio -->
+        <path d="M64 33 C72 45 84 58 95 69 Q97 73 92 75 Q86 79 80 76 Q72 81 64 77 Q56 81 48 76 Q42 79 36 75 Q31 73 33 69 C44 58 56 45 64 33 Z" fill="url(#piso2)"/>
+        <!-- Sombra del piso de arriba -->
+        <path d="M47 55 Q50 57 54 56 Q59 60 64 57 Q69 60 74 56 Q78 57 81 55 L80.5 58 Q78 61 74 60 Q69 64 64 61 Q59 64 54 60 Q50 61 47.5 58 Z" fill="#0b4424" opacity="0.35"/>
 
-    <rect x="38.6" y="88.4" width="2.8" height="2.4" rx="0.6" fill="#d9a400"/>
-    <circle cx="40" cy="94.4" r="5" fill="url(#bolaRoja)"/>
-    <ellipse cx="38.3" cy="92.6" rx="1.5" ry="1" fill="#fff" opacity="0.8"/>
+        <!-- Piso de arriba -->
+        <path d="M64 18 C70 28 78 38 86 47 Q88 51 84 53 Q79 56 74 53 Q69 57 64 54 Q59 57 54 53 Q49 56 44 53 Q40 51 42 47 C50 38 58 28 64 18 Z" fill="url(#piso1)"/>
 
-    <!-- Bola azul con el remolino de Deepin -->
-    <rect x="72.4" y="85.6" width="3.2" height="2.6" rx="0.6" fill="#d9a400"/>
-    <circle cx="74" cy="93.4" r="6.6" fill="url(#bolaAzul)"/>
-    <path d="M70.6 92.4 A3.6 3.6 0 1 1 74.8 97.1 M72.3 93.1 A1.9 1.9 0 1 1 74.6 95.2" fill="none" stroke="#fff" stroke-width="1.25" stroke-linecap="round"/>
-    <ellipse cx="71.4" cy="90.4" rx="1.6" ry="1" fill="#fff" opacity="0.6"/>
+        <!-- Guirnaldas de cuentas doradas -->
+        <g>
+          <circle cx="44.00" cy="62.60" r="1.7" fill="#c98a00"/><circle cx="44.00" cy="62.00" r="1.5" fill="#ffd54f"/>
+          <circle cx="48.08" cy="64.75" r="1.7" fill="#c98a00"/><circle cx="48.08" cy="64.15" r="1.5" fill="#ffd54f"/>
+          <circle cx="52.39" cy="66.37" r="1.7" fill="#c98a00"/><circle cx="52.39" cy="65.77" r="1.5" fill="#ffd54f"/>
+          <circle cx="56.88" cy="67.39" r="1.7" fill="#c98a00"/><circle cx="56.88" cy="66.79" r="1.5" fill="#ffd54f"/>
+          <circle cx="61.47" cy="67.74" r="1.7" fill="#c98a00"/><circle cx="61.47" cy="67.14" r="1.5" fill="#ffd54f"/>
+          <circle cx="66.06" cy="67.41" r="1.7" fill="#c98a00"/><circle cx="66.06" cy="66.81" r="1.5" fill="#ffd54f"/>
+          <circle cx="70.57" cy="66.45" r="1.7" fill="#c98a00"/><circle cx="70.57" cy="65.85" r="1.5" fill="#ffd54f"/>
+          <circle cx="74.93" cy="64.93" r="1.7" fill="#c98a00"/><circle cx="74.93" cy="64.33" r="1.5" fill="#ffd54f"/>
+          <circle cx="79.10" cy="62.96" r="1.7" fill="#c98a00"/><circle cx="79.10" cy="62.36" r="1.5" fill="#ffd54f"/>
+          <circle cx="83.06" cy="60.62" r="1.7" fill="#c98a00"/><circle cx="83.06" cy="60.02" r="1.5" fill="#ffd54f"/>
+          <circle cx="33.00" cy="87.60" r="1.7" fill="#c98a00"/><circle cx="33.00" cy="87.00" r="1.5" fill="#ffd54f"/>
+          <circle cx="37.23" cy="89.48" r="1.7" fill="#c98a00"/><circle cx="37.23" cy="88.88" r="1.5" fill="#ffd54f"/>
+          <circle cx="41.58" cy="91.06" r="1.7" fill="#c98a00"/><circle cx="41.58" cy="90.46" r="1.5" fill="#ffd54f"/>
+          <circle cx="46.03" cy="92.33" r="1.7" fill="#c98a00"/><circle cx="46.03" cy="91.73" r="1.5" fill="#ffd54f"/>
+          <circle cx="50.56" cy="93.25" r="1.7" fill="#c98a00"/><circle cx="50.56" cy="92.65" r="1.5" fill="#ffd54f"/>
+          <circle cx="55.13" cy="93.82" r="1.7" fill="#c98a00"/><circle cx="55.13" cy="93.22" r="1.5" fill="#ffd54f"/>
+          <circle cx="59.73" cy="94.03" r="1.7" fill="#c98a00"/><circle cx="59.73" cy="93.43" r="1.5" fill="#ffd54f"/>
+          <circle cx="64.33" cy="93.88" r="1.7" fill="#c98a00"/><circle cx="64.33" cy="93.28" r="1.5" fill="#ffd54f"/>
+          <circle cx="68.92" cy="93.39" r="1.7" fill="#c98a00"/><circle cx="68.92" cy="92.79" r="1.5" fill="#ffd54f"/>
+          <circle cx="73.45" cy="92.57" r="1.7" fill="#c98a00"/><circle cx="73.45" cy="91.97" r="1.5" fill="#ffd54f"/>
+          <circle cx="77.94" cy="91.43" r="1.7" fill="#c98a00"/><circle cx="77.94" cy="90.83" r="1.5" fill="#ffd54f"/>
+          <circle cx="82.32" cy="90.02" r="1.7" fill="#c98a00"/><circle cx="82.32" cy="89.42" r="1.5" fill="#ffd54f"/>
+          <circle cx="86.63" cy="88.35" r="1.7" fill="#c98a00"/><circle cx="86.63" cy="87.75" r="1.5" fill="#ffd54f"/>
+          <circle cx="90.83" cy="86.45" r="1.7" fill="#c98a00"/><circle cx="90.83" cy="85.85" r="1.5" fill="#ffd54f"/>
+          <circle cx="94.95" cy="84.33" r="1.7" fill="#c98a00"/><circle cx="94.95" cy="83.73" r="1.5" fill="#ffd54f"/>
+        </g>
+
+        <!-- Luces -->
+        <circle cx="57" cy="39" r="4" fill="url(#luz)"/>
+        <circle cx="73" cy="64" r="4" fill="url(#luz)"/>
+        <circle cx="44" cy="80" r="4" fill="url(#luz)"/>
+        <circle cx="88" cy="90" r="4" fill="url(#luz)"/>
+        <circle cx="60" cy="88" r="3.6" fill="url(#luz)"/>
+
+        <!-- Bolas -->
+        <g>
+          <rect x="70.6" y="42.2" width="2.8" height="2.4" rx="0.6" fill="#d9a400"/>
+          <circle cx="72" cy="48" r="4.6" fill="url(#bolaRoja)"/>
+          <ellipse cx="70.4" cy="46.4" rx="1.4" ry="0.9" fill="#fff" opacity="0.8"/>
+
+          <rect x="49.6" y="63.4" width="2.8" height="2.4" rx="0.6" fill="#d9a400"/>
+          <circle cx="51" cy="69.6" r="5" fill="url(#bolaOro)"/>
+          <ellipse cx="49.3" cy="67.8" rx="1.5" ry="1" fill="#fff" opacity="0.85"/>
+
+          <rect x="80.6" y="64.8" width="2.8" height="2.4" rx="0.6" fill="#d9a400"/>
+          <circle cx="82" cy="71" r="4.4" fill="url(#bolaMorada)"/>
+          <ellipse cx="80.5" cy="69.4" rx="1.3" ry="0.85" fill="#fff" opacity="0.8"/>
+
+          <rect x="38.6" y="88.4" width="2.8" height="2.4" rx="0.6" fill="#d9a400"/>
+          <circle cx="40" cy="94.4" r="5" fill="url(#bolaRoja)"/>
+          <ellipse cx="38.3" cy="92.6" rx="1.5" ry="1" fill="#fff" opacity="0.8"/>
+
+          <!-- Bola azul con el remolino de Deepin -->
+          <rect x="72.4" y="85.6" width="3.2" height="2.6" rx="0.6" fill="#d9a400"/>
+          <circle cx="74" cy="93.4" r="6.6" fill="url(#bolaAzul)"/>
+          <path d="M70.6 92.4 A3.6 3.6 0 1 1 74.8 97.1 M72.3 93.1 A1.9 1.9 0 1 1 74.6 95.2" fill="none" stroke="#fff" stroke-width="1.25" stroke-linecap="round"/>
+          <ellipse cx="71.4" cy="90.4" rx="1.6" ry="1" fill="#fff" opacity="0.6"/>
+        </g>
+
+        <!-- Estrella con halo -->
+        <circle cx="64" cy="17" r="15" fill="url(#halo)"/>
+        <path d="M64 5.5 L67.4 12.6 L75.2 13.6 L69.5 19 L70.9 26.8 L64 23 L57.1 26.8 L58.5 19 L52.8 13.6 L60.6 12.6 Z" fill="url(#oro)" stroke="#f2a900" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M64 5.5 L64 23 L57.1 26.8 L58.5 19 L52.8 13.6 L60.6 12.6 Z" fill="#fff" opacity="0.28"/>
+
+        <!-- Destellos -->
+        <path d="M96 22 l1.2 3.2 l3.2 1.2 l-3.2 1.2 l-1.2 3.2 l-1.2 -3.2 l-3.2 -1.2 l3.2 -1.2 Z" fill="#ffd54f"/>
+        <path d="M30 40 l0.9 2.4 l2.4 0.9 l-2.4 0.9 l-0.9 2.4 l-0.9 -2.4 l-2.4 -0.9 l2.4 -0.9 Z" fill="#ffd54f"/>
   </g>
-
-  <!-- Estrella con halo -->
-  <circle cx="64" cy="17" r="15" fill="url(#halo)"/>
-  <path d="M64 5.5 L67.4 12.6 L75.2 13.6 L69.5 19 L70.9 26.8 L64 23 L57.1 26.8 L58.5 19 L52.8 13.6 L60.6 12.6 Z" fill="url(#oro)" stroke="#f2a900" stroke-width="1.6" stroke-linejoin="round"/>
-  <path d="M64 5.5 L64 23 L57.1 26.8 L58.5 19 L52.8 13.6 L60.6 12.6 Z" fill="#fff" opacity="0.28"/>
-
-  <!-- Destellos -->
-  <path d="M96 22 l1.2 3.2 l3.2 1.2 l-3.2 1.2 l-1.2 3.2 l-1.2 -3.2 l-3.2 -1.2 l3.2 -1.2 Z" fill="#ffd54f"/>
-  <path d="M30 40 l0.9 2.4 l2.4 0.9 l-2.4 0.9 l-0.9 2.4 l-0.9 -2.4 l-2.4 -0.9 l2.4 -0.9 Z" fill="#ffd54f"/>
+  
 </svg>
