@@ -65,8 +65,6 @@
       <stop offset="0.3" stop-color="#fff59d" stop-opacity="0.95"/>
       <stop offset="1" stop-color="#ffd54f" stop-opacity="0"/>
     </radialGradient>
-    <clipPath id="recorte3"><path d="M64 50 C74 64 90 80 104 93 Q106 97 101 99 Q94 104 86 100 Q76 106 64 101 Q52 106 42 100 Q34 104 27 99 Q22 97 24 93 C38 80 54 64 64 50 Z"/></clipPath>
-    <clipPath id="recorte2"><path d="M64 33 C72 45 84 58 95 69 Q97 73 92 75 Q86 79 80 76 Q72 81 64 77 Q56 81 48 76 Q42 79 36 75 Q31 73 33 69 C44 58 56 45 64 33 Z"/></clipPath>
   </defs>
 
   <!-- Sombra en el suelo -->
@@ -82,21 +80,44 @@
   <!-- Piso de abajo -->
   <path d="M64 50 C74 64 90 80 104 93 Q106 97 101 99 Q94 104 86 100 Q76 106 64 101 Q52 106 42 100 Q34 104 27 99 Q22 97 24 93 C38 80 54 64 64 50 Z" fill="url(#piso3)"/>
   <!-- Sombra del piso del medio -->
-  <g clip-path="url(#recorte3)"><path d="M29 74 Q40 81 48 79 Q56 84 64 80 Q72 84 80 79 Q88 81 95 74 L95 78 Q88 85 80 83 Q72 88 64 84 Q56 88 48 83 Q40 85 29 78 Z" fill="#0b4424" opacity="0.35"/></g>
+  <path d="M40 78 Q44 80 48 79 Q56 84 64 80 Q72 84 80 79 Q84 80 88 78 L87 81 Q84 84 80 83 Q72 88 64 84 Q56 88 48 83 Q44 84 41 81 Z" fill="#0b4424" opacity="0.35"/>
 
   <!-- Piso del medio -->
   <path d="M64 33 C72 45 84 58 95 69 Q97 73 92 75 Q86 79 80 76 Q72 81 64 77 Q56 81 48 76 Q42 79 36 75 Q31 73 33 69 C44 58 56 45 64 33 Z" fill="url(#piso2)"/>
   <!-- Sombra del piso de arriba -->
-  <g clip-path="url(#recorte2)"><path d="M42 52 Q48 58 54 56 Q59 60 64 57 Q69 60 74 56 Q80 58 86 52 L86 56 Q80 62 74 60 Q69 64 64 61 Q59 64 54 60 Q48 62 42 56 Z" fill="#0b4424" opacity="0.35"/></g>
+  <path d="M47 55 Q50 57 54 56 Q59 60 64 57 Q69 60 74 56 Q78 57 81 55 L80.5 58 Q78 61 74 60 Q69 64 64 61 Q59 64 54 60 Q50 61 47.5 58 Z" fill="#0b4424" opacity="0.35"/>
 
   <!-- Piso de arriba -->
   <path d="M64 18 C70 28 78 38 86 47 Q88 51 84 53 Q79 56 74 53 Q69 57 64 54 Q59 57 54 53 Q49 56 44 53 Q40 51 42 47 C50 38 58 28 64 18 Z" fill="url(#piso1)"/>
 
   <!-- Guirnaldas de cuentas doradas -->
-  <path d="M44 62 Q64 74 86 58" fill="none" stroke="#c98a00" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="0 4.6" transform="translate(0 0.6)"/>
-  <path d="M44 62 Q64 74 86 58" fill="none" stroke="#ffd54f" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 4.6"/>
-  <path d="M33 87 Q64 102 98 82" fill="none" stroke="#c98a00" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="0 4.6" transform="translate(0 0.6)"/>
-  <path d="M33 87 Q64 102 98 82" fill="none" stroke="#ffd54f" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 4.6"/>
+  <g>
+    <circle cx="44.00" cy="62.60" r="1.7" fill="#c98a00"/><circle cx="44.00" cy="62.00" r="1.5" fill="#ffd54f"/>
+    <circle cx="48.08" cy="64.75" r="1.7" fill="#c98a00"/><circle cx="48.08" cy="64.15" r="1.5" fill="#ffd54f"/>
+    <circle cx="52.39" cy="66.37" r="1.7" fill="#c98a00"/><circle cx="52.39" cy="65.77" r="1.5" fill="#ffd54f"/>
+    <circle cx="56.88" cy="67.39" r="1.7" fill="#c98a00"/><circle cx="56.88" cy="66.79" r="1.5" fill="#ffd54f"/>
+    <circle cx="61.47" cy="67.74" r="1.7" fill="#c98a00"/><circle cx="61.47" cy="67.14" r="1.5" fill="#ffd54f"/>
+    <circle cx="66.06" cy="67.41" r="1.7" fill="#c98a00"/><circle cx="66.06" cy="66.81" r="1.5" fill="#ffd54f"/>
+    <circle cx="70.57" cy="66.45" r="1.7" fill="#c98a00"/><circle cx="70.57" cy="65.85" r="1.5" fill="#ffd54f"/>
+    <circle cx="74.93" cy="64.93" r="1.7" fill="#c98a00"/><circle cx="74.93" cy="64.33" r="1.5" fill="#ffd54f"/>
+    <circle cx="79.10" cy="62.96" r="1.7" fill="#c98a00"/><circle cx="79.10" cy="62.36" r="1.5" fill="#ffd54f"/>
+    <circle cx="83.06" cy="60.62" r="1.7" fill="#c98a00"/><circle cx="83.06" cy="60.02" r="1.5" fill="#ffd54f"/>
+    <circle cx="33.00" cy="87.60" r="1.7" fill="#c98a00"/><circle cx="33.00" cy="87.00" r="1.5" fill="#ffd54f"/>
+    <circle cx="37.23" cy="89.48" r="1.7" fill="#c98a00"/><circle cx="37.23" cy="88.88" r="1.5" fill="#ffd54f"/>
+    <circle cx="41.58" cy="91.06" r="1.7" fill="#c98a00"/><circle cx="41.58" cy="90.46" r="1.5" fill="#ffd54f"/>
+    <circle cx="46.03" cy="92.33" r="1.7" fill="#c98a00"/><circle cx="46.03" cy="91.73" r="1.5" fill="#ffd54f"/>
+    <circle cx="50.56" cy="93.25" r="1.7" fill="#c98a00"/><circle cx="50.56" cy="92.65" r="1.5" fill="#ffd54f"/>
+    <circle cx="55.13" cy="93.82" r="1.7" fill="#c98a00"/><circle cx="55.13" cy="93.22" r="1.5" fill="#ffd54f"/>
+    <circle cx="59.73" cy="94.03" r="1.7" fill="#c98a00"/><circle cx="59.73" cy="93.43" r="1.5" fill="#ffd54f"/>
+    <circle cx="64.33" cy="93.88" r="1.7" fill="#c98a00"/><circle cx="64.33" cy="93.28" r="1.5" fill="#ffd54f"/>
+    <circle cx="68.92" cy="93.39" r="1.7" fill="#c98a00"/><circle cx="68.92" cy="92.79" r="1.5" fill="#ffd54f"/>
+    <circle cx="73.45" cy="92.57" r="1.7" fill="#c98a00"/><circle cx="73.45" cy="91.97" r="1.5" fill="#ffd54f"/>
+    <circle cx="77.94" cy="91.43" r="1.7" fill="#c98a00"/><circle cx="77.94" cy="90.83" r="1.5" fill="#ffd54f"/>
+    <circle cx="82.32" cy="90.02" r="1.7" fill="#c98a00"/><circle cx="82.32" cy="89.42" r="1.5" fill="#ffd54f"/>
+    <circle cx="86.63" cy="88.35" r="1.7" fill="#c98a00"/><circle cx="86.63" cy="87.75" r="1.5" fill="#ffd54f"/>
+    <circle cx="90.83" cy="86.45" r="1.7" fill="#c98a00"/><circle cx="90.83" cy="85.85" r="1.5" fill="#ffd54f"/>
+    <circle cx="94.95" cy="84.33" r="1.7" fill="#c98a00"/><circle cx="94.95" cy="83.73" r="1.5" fill="#ffd54f"/>
+  </g>
 
   <!-- Luces -->
   <circle cx="57" cy="39" r="4" fill="url(#luz)"/>
