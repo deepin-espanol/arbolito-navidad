@@ -1,2 +1,20 @@
 build/
 *.user
+*.deb
+*~
+
+# debhelper
+obj-*/
+debian/.debhelper/
+debian/debhelper-build-stamp
+debian/files
+debian/*.substvars
+debian/*.debhelper.log
+debian/arbolito-navidad/
+dist/
+
+# linyaps (ll-builder)
+debs/
+linglong/
+*.uab
+*.layer

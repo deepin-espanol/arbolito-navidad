@@ -1,0 +1,12 @@
+arbolito-navidad (2026.12.12-1) unstable; urgency=medium
+
+  * Primera versión empaquetada: siete modelos de árbol, bolas con el
+    logo y el mapache de Deepin, nieve en el árbol o en toda la pantalla
+    y diálogo de personalización con DTK.
+  * Traducciones al inglés, chino (zh_CN), portugués, italiano y francés
+    de la interfaz y del lanzador (.desktop).
+  * Hecho por la comunidad Deepin en Español (https://deepinenespañol.org/).
+  * CI/CD: .deb para amd64, arm64, riscv64 y loong64 y paquete linyaps.
+    La versión es la fecha de compilación (año.mes.día).
+
+ -- Alvaro Samudio <alvarosamudio@protonmail.com>  Sat, 12 Dec 2026 07:56:25 -0500

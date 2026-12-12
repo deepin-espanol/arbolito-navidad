@@ -1,0 +1,29 @@
+Source: arbolito-navidad
+Section: utils
+Priority: optional
+Maintainer: Alvaro Samudio <alvarosamudio@protonmail.com>
+Build-Depends: debhelper-compat (= 13),
+               cmake (>= 3.16),
+               qt6-base-dev (>= 6.4),
+               qt6-base-dev-tools,
+               qt6-svg-dev (>= 6.4),
+               qt6-tools-dev (>= 6.4),
+               qt6-tools-dev-tools,
+               qt6-l10n-tools,
+               libdtk6core-dev (>= 6.0),
+               libdtk6gui-dev (>= 6.0),
+               libdtk6widget-dev (>= 6.0)
+Standards-Version: 4.6.2
+Homepage: https://github.com/deepin-espanol/arbolito-navidad
+Rules-Requires-Root: no
+
+Package: arbolito-navidad
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, hicolor-icon-theme
+Description: Floating and customizable Christmas tree for Deepin
+ A transparent, animated Christmas tree that floats on the desktop.
+ Seven tree models (classic, tall, spiral, snowy, pixel art, Deepin
+ and realistic), blinking lights, ornaments with the Deepin logo and
+ mascot, snow on the tree or across the whole screen, a custom message
+ and a countdown to Christmas.
+ Built with Qt6 and DTK6 for the Deepin desktop environment.
