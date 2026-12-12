@@ -1,5 +1,6 @@
 #include "treesettings.h"
 
+#include <QCoreApplication>
 #include <QSettings>
 
 #include <type_traits>
@@ -15,9 +16,13 @@
 
 QStringList TreeSettings::modelNames()
 {
-    return { QStringLiteral("Pino clásico"), QStringLiteral("Abeto alto"), QStringLiteral("Espiral de luces"),
-             QStringLiteral("Nevado"), QStringLiteral("Pixel art"), QStringLiteral("Deepin"),
-             QStringLiteral("Realista") };
+    return { QCoreApplication::translate("TreeSettings", "Pino clásico"),
+             QCoreApplication::translate("TreeSettings", "Abeto alto"),
+             QCoreApplication::translate("TreeSettings", "Espiral de luces"),
+             QCoreApplication::translate("TreeSettings", "Nevado"),
+             QCoreApplication::translate("TreeSettings", "Pixel art"),
+             QCoreApplication::translate("TreeSettings", "Deepin"),
+             QCoreApplication::translate("TreeSettings", "Realista") };
 }
 
 bool TreeSettings::isTierModel() const

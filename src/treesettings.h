@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QColor>
+#include <QCoreApplication>
 #include <QMap>
 #include <QPoint>
 #include <QString>
@@ -65,7 +66,7 @@ struct TreeSettings
     bool treeSnow() const { return showSnow && snowMode != NievePantalla; }
     bool screenSnow() const { return showSnow && snowMode != NieveArbolito; }
 
-    QString message = QStringLiteral("¡Feliz Navidad!");
+    QString message = QCoreApplication::translate("TreeSettings", "¡Feliz Navidad!");
     bool showCountdown = true;
 
     int scale = 100;          // % 50..250

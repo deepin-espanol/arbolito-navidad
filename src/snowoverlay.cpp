@@ -18,7 +18,7 @@ SnowOverlay::SnowOverlay(QScreen *screen)
     setAttribute(Qt::WA_TransparentForMouseEvents);
     setAttribute(Qt::WA_ShowWithoutActivating);
     setAttribute(Qt::WA_DeleteOnClose);
-    setWindowTitle(QStringLiteral("Nieve"));
+    setWindowTitle(tr("Nieve"));
 
     setScreen(screen);
     setGeometry(screen->geometry());

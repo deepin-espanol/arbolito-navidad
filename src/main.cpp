@@ -12,12 +12,15 @@
 #include <QActionGroup>
 #include <QScreen>
 #include <QSystemTrayIcon>
+#include <QLocale>
 #include <QTimer>
+#include <QTranslator>
 
 DWIDGET_USE_NAMESPACE
 
 class Controller : public QObject
 {
+    Q_OBJECT
 public:
     Controller()
     {
@@ -41,7 +44,7 @@ public:
 
         if (QSystemTrayIcon::isSystemTrayAvailable()) {
             m_tray = new QSystemTrayIcon(this);
-            m_tray->setToolTip(QStringLiteral("Arbolito de Navidad"));
+            m_tray->setToolTip(tr("Arbolito de Navidad"));
             refreshTrayIcon();
             m_tray->setContextMenu(buildMenu());
             connect(m_tray, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason r) {
@@ -148,13 +151,17 @@ private:
     {
         auto *about = new DAboutDialog;
         about->setAttribute(Qt::WA_DeleteOnClose);
-        about->setProductName(QStringLiteral("Arbolito de Navidad"));
+        about->setProductName(tr("Arbolito de Navidad"));
         about->setProductIcon(QIcon(TreeScene::renderIcon(m_settings, 128)));
-        about->setVersion(QStringLiteral("1.0"));
-        about->setDescription(QStringLiteral(
+        about->setVersion(QStringLiteral(APP_VERSION));
+        about->setDescription(tr(
             "Un arbolito de Navidad flotante y personalizable para tu escritorio, hecho con Qt6 y DTK6.\n\n"
             "• Arrastra para moverlo\n• Clic para lanzar destellos\n• Doble clic para personalizar\n"
-            "• Rueda del ratón para cambiar el tamaño"));
+            "• Rueda del ratón para cambiar el tamaño\n\n"
+            "Hecho por la comunidad Deepin en Español."));
+        about->setWebsiteName(QStringLiteral("Deepin en Español"));
+        about->setWebsiteLink(QStringLiteral("https://deepinenespañol.org/"));
+        about->setLicense(tr("Arbolito de Navidad es software libre bajo la licencia GPL-3.0 o posterior."));
         about->show();
     }
 
@@ -185,8 +192,8 @@ private:
             });
         };
 
-        m_menu->addAction(QStringLiteral("Personalizar…"), this, &Controller::showSettings);
-        QMenu *modelMenu = m_menu->addMenu(QStringLiteral("Modelo de árbol"));
+        m_menu->addAction(tr("Personalizar…"), this, &Controller::showSettings);
+        QMenu *modelMenu = m_menu->addMenu(tr("Modelo de árbol"));
         auto *modelGroup = new QActionGroup(modelMenu);
         const QStringList models = TreeSettings::modelNames();
         for (int i = 0; i < models.size(); ++i) {
@@ -203,14 +210,14 @@ private:
             });
         }
         m_menu->addSeparator();
-        toggle(QStringLiteral("Luces encendidas"), &TreeSettings::lightsOn);
-        toggle(QStringLiteral("Mapache de Deepin"), &TreeSettings::showRaccoon);
-        toggle(QStringLiteral("Nieve"), &TreeSettings::showSnow);
-        QMenu *snowMenu = m_menu->addMenu(QStringLiteral("Dónde cae la nieve"));
+        toggle(tr("Luces encendidas"), &TreeSettings::lightsOn);
+        toggle(tr("Mapache de Deepin"), &TreeSettings::showRaccoon);
+        toggle(tr("Nieve"), &TreeSettings::showSnow);
+        QMenu *snowMenu = m_menu->addMenu(tr("Dónde cae la nieve"));
         snowMenu->setEnabled(m_settings.showSnow);
         auto *group = new QActionGroup(snowMenu);
-        const QStringList modes = { QStringLiteral("Solo en el arbolito"), QStringLiteral("En toda la pantalla"),
-                                    QStringLiteral("En el arbolito y la pantalla") };
+        const QStringList modes = { tr("Solo en el arbolito"), tr("En toda la pantalla"),
+                                    tr("En el arbolito y la pantalla") };
         for (int i = 0; i < modes.size(); ++i) {
             QAction *a = snowMenu->addAction(modes[i]);
             a->setCheckable(true);
@@ -224,15 +231,15 @@ private:
                     m_dialog->setSettings(m_settings);
             });
         }
-        toggle(QStringLiteral("Cuenta regresiva"), &TreeSettings::showCountdown);
+        toggle(tr("Cuenta regresiva"), &TreeSettings::showCountdown);
         m_menu->addSeparator();
-        toggle(QStringLiteral("Siempre encima"), &TreeSettings::alwaysOnTop);
-        toggle(QStringLiteral("Bloquear posición"), &TreeSettings::locked);
-        m_menu->addAction(m_tree.isVisible() ? QStringLiteral("Ocultar arbolito") : QStringLiteral("Mostrar arbolito"),
+        toggle(tr("Siempre encima"), &TreeSettings::alwaysOnTop);
+        toggle(tr("Bloquear posición"), &TreeSettings::locked);
+        m_menu->addAction(m_tree.isVisible() ? tr("Ocultar arbolito") : tr("Mostrar arbolito"),
                           this, [this] { setTreeVisible(!m_tree.isVisible()); });
         m_menu->addSeparator();
-        m_menu->addAction(QStringLiteral("Acerca de"), this, &Controller::showAbout);
-        m_menu->addAction(QStringLiteral("Salir"), qApp, &QCoreApplication::quit);
+        m_menu->addAction(tr("Acerca de"), this, &Controller::showAbout);
+        m_menu->addAction(tr("Salir"), qApp, &QCoreApplication::quit);
     }
 
     TreeSettings m_settings;
@@ -249,16 +256,33 @@ int main(int argc, char *argv[])
     DApplication app(argc, argv);
     app.setOrganizationName(QStringLiteral("navidad"));
     app.setApplicationName(QStringLiteral("arbolito-navidad"));
-    app.setApplicationDisplayName(QStringLiteral("Arbolito de Navidad"));
-    app.setApplicationVersion(QStringLiteral("1.0"));
-    app.setProductName(QStringLiteral("Arbolito de Navidad"));
+    app.setApplicationVersion(QStringLiteral(APP_VERSION));
     app.setQuitOnLastWindowClosed(false);
 
     if (!app.setSingleInstance(QStringLiteral("arbolito-navidad")))
         return 0;
+
+    // Traducciones de DTK y, encima, las de la app embebidas en :/translations.
+    // El español es el idioma original; si el idioma del sistema no está
+    // traducido se usa el inglés.
+    app.loadTranslator();
+    QTranslator translator;
+    if (QLocale().language() != QLocale::Spanish) {
+        const bool ok = translator.load(QLocale(), QStringLiteral("arbolito-navidad"), QStringLiteral("_"),
+                                        QStringLiteral(":/translations"))
+                        || translator.load(QStringLiteral(":/translations/arbolito-navidad_en"));
+        if (ok)
+            app.installTranslator(&translator);
+    }
+    app.setApplicationDisplayName(QCoreApplication::translate("main", "Arbolito de Navidad"));
+    app.setProductName(QCoreApplication::translate("main", "Arbolito de Navidad"));
+    app.setApplicationHomePage(QStringLiteral("https://deepinenespañol.org/"));
+    app.setApplicationLicense(QStringLiteral("GPL-3.0+"));
 
     app.setWindowIcon(QIcon(TreeScene::renderIcon(TreeSettings(), 128)));
 
     Controller controller;
     return app.exec();
 }
+
+#include "main.moc"

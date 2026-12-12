@@ -121,10 +121,10 @@ QString countdownText()
         xmas = QDate(today.year() + 1, 12, 25);
     const qint64 days = today.daysTo(xmas);
     if (days == 0)
-        return QStringLiteral("¡Hoy es Navidad!");
+        return QCoreApplication::translate("TreeScene", "¡Hoy es Navidad!");
     if (days == 1)
-        return QStringLiteral("¡Mañana es Navidad!");
-    return QStringLiteral("Faltan %1 días para Navidad").arg(days);
+        return QCoreApplication::translate("TreeScene", "¡Mañana es Navidad!");
+    return QCoreApplication::translate("TreeScene", "Faltan %1 días para Navidad").arg(days);
 }
 
 void drawOutlinedText(QPainter &p, const QString &text, const QFont &font, const QPointF &center,
@@ -1385,7 +1385,7 @@ TreeWidget::TreeWidget(QWidget *parent)
     setAttribute(Qt::WA_TranslucentBackground);
     setAttribute(Qt::WA_NoSystemBackground);
     setAutoFillBackground(false);
-    setWindowTitle(QStringLiteral("Arbolito de Navidad"));
+    setWindowTitle(tr("Arbolito de Navidad"));
     setCursor(Qt::PointingHandCursor);
 
     m_timer.setInterval(33);
