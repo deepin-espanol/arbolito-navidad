@@ -200,6 +200,7 @@ void TreeScene::setSettings(const TreeSettings &s)
     const bool first = !m_initialized;
     m_initialized = true;
     m_s = s;
+    ++m_stamp;
     const bool shapeChanged = old.treeModel != s.treeModel;
     if (first || shapeChanged || old.lightCount != s.lightCount)
         regenerateLights();
@@ -481,7 +482,9 @@ void TreeScene::paintTreeLayer(QPainter &p, double t) const
 {
     const int model = m_s.treeModel;
 
-    // Sombra en el suelo
+    // Capa estática 1: sombra, tronco y árbol (la Espiral gira: se dibuja en vivo)
+    const bool spiral = model == TreeSettings::ModeloEspiral;
+    drawLayer(p, LayerTree, spiral ? QStringLiteral("espiral") : QString(), [&](QPainter &p) {
     if (!m_iconMode && !m_pixelPass) {
         QRadialGradient sh(QPointF(CX, kGroundY), 120);
         sh.setColorAt(0, QColor(0, 0, 0, 70));
@@ -494,10 +497,8 @@ void TreeScene::paintTreeLayer(QPainter &p, double t) const
         p.drawEllipse(QPointF(0, 0), 120, 120);
         p.restore();
     }
-
-    if (model == TreeSettings::ModeloEspiral) {
-        paintSpiral(p, t);
-    } else {
+    if (spiral)
+        return;
         if (model == TreeSettings::ModeloRealista) {
             p.save();
             p.setRenderHint(QPainter::SmoothPixmapTransform);
@@ -516,20 +517,91 @@ void TreeScene::paintTreeLayer(QPainter &p, double t) const
             p.drawRoundedRect(trunk, 3, 3);
             paintTree(p);
         }
+    });
+
+    if (spiral) {
+        paintSpiral(p, t);
+    } else {
         if (m_s.showGarland)
-            paintGarland(p, t);
+            paintGarland(p, t);          // las cuentas brillan: en vivo
         if (m_s.showOrnaments)
-            paintOrnaments(p);
+            drawLayer(p, LayerOrnaments, QString(), [&](QPainter &p) { paintOrnaments(p); });
         paintLights(p, t);
     }
-    if (m_s.groundSnow)
-        paintGroundSnow(p);
+    if (m_s.groundSnow || m_s.showGifts) {
+        drawLayer(p, LayerFront, QString(), [&](QPainter &p) {
+            if (m_s.groundSnow)
+                paintGroundSnow(p);
+            if (m_s.showGifts)
+                paintGifts(p);
+        });
+    }
     if (m_s.showStar)
         paintStar(p, t);
-    if (m_s.showGifts)
-        paintGifts(p);
     if (m_s.showRaccoon && !m_iconMode)
         paintRaccoon(p, t);
+}
+
+const QImage &TreeScene::glowSprite(const QColor &c, double scale) const
+{
+    if (std::abs(m_glowScale - scale) > 1e-6) {
+        m_glowSprites.clear();
+        m_glowScale = scale;
+    }
+    auto it = m_glowSprites.find(c.rgba());
+    if (it == m_glowSprites.end()) {
+        const double gr = 11.0;
+        const int side = qCeil(2 * gr * scale) + 2;
+        QImage img(side, side, QImage::Format_ARGB32_Premultiplied);
+        img.fill(Qt::transparent);
+        QPainter q(&img);
+        q.setRenderHint(QPainter::Antialiasing);
+        q.translate(side / 2.0, side / 2.0);
+        q.scale(scale, scale);
+        QRadialGradient g(QPointF(0, 0), gr);
+        g.setColorAt(0, withAlpha(c, 0.75));
+        g.setColorAt(0.4, withAlpha(c, 0.25));
+        g.setColorAt(1, withAlpha(c, 0));
+        q.setPen(Qt::NoPen);
+        q.setBrush(g);
+        q.drawEllipse(QPointF(0, 0), gr, gr);
+        q.end();
+        it = m_glowSprites.insert(c.rgba(), img);
+    }
+    return *it;
+}
+
+void TreeScene::drawLayer(QPainter &p, Layer layer, const QString &key,
+                          const std::function<void(QPainter &)> &draw) const
+{
+    // El icono se dibuja una sola vez; el pixel art se pinta a muy baja resolución y
+    // después se cuantiza, así que pasar por una imagen intermedia cambiaría los píxeles.
+    if (m_iconMode || m_pixelPass) {
+        draw(p);
+        return;
+    }
+    // Escala real en píxeles del dispositivo (la del meneo no cuenta: es una rotación)
+    const QTransform tr = p.transform();
+    const double dpr = p.device() ? p.device()->devicePixelRatioF() : 1.0;
+    const double s = std::hypot(tr.m11(), tr.m12()) * dpr;
+    LayerCache &c = m_layers[layer];
+    if (c.image.isNull() || c.stamp != m_stamp || std::abs(c.scale - s) > 1e-6 || c.key != key) {
+        c.image = QImage(qCeil(kWidth * s), qCeil(baseHeight() * s), QImage::Format_ARGB32_Premultiplied);
+        c.image.fill(Qt::transparent);
+        QPainter q(&c.image);
+        q.setRenderHints(p.renderHints() | QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
+        q.scale(s, s);
+        draw(q);
+        q.end();
+        c.scale = s;
+        c.stamp = m_stamp;
+        c.key = key;
+    }
+    p.save();
+    // Sin rotación la copia es píxel a píxel; durante el meneo, suavizada
+    p.setRenderHint(QPainter::SmoothPixmapTransform, tr.isRotating());
+    p.drawImage(QRectF(0, 0, c.image.width() / s, c.image.height() / s), c.image);
+    p.restore();
 }
 
 void TreeScene::paintPixelated(QPainter &p, double t) const
@@ -1441,6 +1513,11 @@ void TreeScene::paintLights(QPainter &p, double t) const
     const QVector<QColor> pal = lightPalette();
     const double sf = m_s.blinkSpeed * 0.55;
     p.setPen(Qt::NoPen);
+    const bool useSprites = !m_iconMode && !m_pixelPass;
+    const double spriteScale = useSprites
+            ? std::hypot(p.transform().m11(), p.transform().m12())
+                    * (p.device() ? p.device()->devicePixelRatioF() : 1.0)
+            : 1.0;
     for (const Light &l : m_lights) {
         const QColor c = pal[l.colorIdx % pal.size()];
         double b = 0.0;
@@ -1451,12 +1528,21 @@ void TreeScene::paintLights(QPainter &p, double t) const
 
         if (b > 0.05) {
             const double gr = 11.0;
-            QRadialGradient g(l.pos, gr);
-            g.setColorAt(0, withAlpha(c, 0.75 * b));
-            g.setColorAt(0.4, withAlpha(c, 0.25 * b));
-            g.setColorAt(1, withAlpha(c, 0));
-            p.setBrush(g);
-            p.drawEllipse(l.pos, gr, gr);
+            if (useSprites) {
+                // El halo ya dibujado; el brillo de la luz es su opacidad
+                const QImage &spr = glowSprite(c, spriteScale);
+                const double half = spr.width() / spriteScale / 2;
+                p.setOpacity(b);
+                p.drawImage(QRectF(l.pos.x() - half, l.pos.y() - half, 2 * half, 2 * half), spr);
+                p.setOpacity(1.0);
+            } else {
+                QRadialGradient g(l.pos, gr);
+                g.setColorAt(0, withAlpha(c, 0.75 * b));
+                g.setColorAt(0.4, withAlpha(c, 0.25 * b));
+                g.setColorAt(1, withAlpha(c, 0));
+                p.setBrush(g);
+                p.drawEllipse(l.pos, gr, gr);
+            }
         }
         p.setBrush(m_s.lightsOn || m_iconMode ? mix(c.darker(260), c.lighter(115), b) : c.darker(280));
         const double core = m_pixelPass ? 4.5 : 2.6;   // en pixel art, un "píxel" de luz
@@ -1614,6 +1700,11 @@ void TreeScene::paintSparks(QPainter &p) const
 
 void TreeScene::paintTexts(QPainter &p) const
 {
+    // El contorno de las letras es lo más caro de la escena: se guarda en una capa
+    // que solo se rehace si cambia el texto (la cuenta regresiva, una vez al día).
+    if (m_s.message.trimmed().isEmpty() && !m_s.showCountdown)
+        return;
+    drawLayer(p, LayerTexts, m_s.showCountdown ? countdownText() : QString(), [this](QPainter &p) {
     double y = kTreeBottom;
     const QString msg = m_s.message.trimmed();
     if (!msg.isEmpty()) {
@@ -1632,6 +1723,7 @@ void TreeScene::paintTexts(QPainter &p) const
         drawOutlinedText(p, countdownText(), f, QPointF(CX, y + 12), kWidth - 14,
                          QColor(255, 255, 255), QColor(0, 0, 0, 170), 3.5);
     }
+    });
 }
 
 QPixmap TreeScene::renderIcon(const TreeSettings &s, int size)

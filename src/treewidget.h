@@ -3,6 +3,7 @@
 #include "treesettings.h"
 
 #include <QElapsedTimer>
+#include <QHash>
 #include <QIcon>
 #include <QImage>
 #include <QPixmap>
@@ -10,6 +11,8 @@
 #include <QTimer>
 #include <QVector>
 #include <QWidget>
+
+#include <functional>
 
 class QPainter;
 
@@ -68,6 +71,15 @@ private:
 
     QVector<QColor> lightPalette() const;
 
+    // Capas que no cambian de un fotograma a otro (árbol, bolas, regalos, textos):
+    // se dibujan una vez en una imagen a la resolución real de la pantalla y
+    // después solo se copian. Se rehacen al cambiar la configuración, la escala
+    // o la clave (p. ej. el texto de la cuenta regresiva).
+    enum Layer { LayerTree = 0, LayerOrnaments, LayerFront, LayerTexts, LayerCount };
+    struct LayerCache { QImage image; double scale = 0; quint64 stamp = 0; QString key; };
+    void drawLayer(QPainter &p, Layer layer, const QString &key,
+                   const std::function<void(QPainter &)> &draw) const;
+
     TreeSettings m_s;
     QVector<Light> m_lights;
     QVector<Ornament> m_ornaments;
@@ -79,6 +91,12 @@ private:
     QImage m_customImage;
     bool m_initialized = false;
     mutable bool m_pixelPass = false;   // dibujando la capa de baja resolución (pixel art)
+    mutable LayerCache m_layers[LayerCount];
+    // Halo de las luces ya dibujado, uno por color (a la escala de la pantalla)
+    const QImage &glowSprite(const QColor &c, double scale) const;
+    mutable QHash<QRgb, QImage> m_glowSprites;
+    mutable double m_glowScale = 0;
+    quint64 m_stamp = 1;                 // cambia con cada setSettings: invalida las capas
 };
 
 // Ventana flotante, sin bordes y transparente que muestra la escena.
