@@ -47,7 +47,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     : DDialog(parent)
 {
     setTitle(tr("Personaliza tu arbolito"));
-    setIcon(QIcon(TreeScene::renderIcon(TreeSettings(), 64)));
+    setIcon(TreeScene::appIcon());
     setOnButtonClickedClose(false);
     setModal(false);
 

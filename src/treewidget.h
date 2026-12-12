@@ -3,6 +3,7 @@
 #include "treesettings.h"
 
 #include <QElapsedTimer>
+#include <QIcon>
 #include <QImage>
 #include <QPixmap>
 #include <QPointF>
@@ -28,6 +29,8 @@ public:
     void burst(const QPointF &pos);
 
     static QPixmap renderIcon(const TreeSettings &s, int size);
+    // Icono de la aplicación (el mismo SVG que se instala en el tema de iconos).
+    static QIcon appIcon();
 
     // Imágenes de las bolas (se cargan una sola vez).
     static const QImage &deepinLogo();

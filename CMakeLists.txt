@@ -29,6 +29,13 @@ add_executable(arbolito-navidad
     src/snowoverlay.h src/snowoverlay.cpp
 )
 
+# Icono de la aplicación embebido (ventana, diálogos y Acerca de).
+qt_add_resources(arbolito-navidad "icono"
+    PREFIX "/"
+    BASE data
+    FILES data/arbolito-navidad.svg
+)
+
 target_compile_definitions(arbolito-navidad PRIVATE APP_VERSION="${APP_VERSION}")
 
 target_link_libraries(arbolito-navidad PRIVATE

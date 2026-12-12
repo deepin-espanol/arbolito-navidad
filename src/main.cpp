@@ -152,7 +152,7 @@ private:
         auto *about = new DAboutDialog;
         about->setAttribute(Qt::WA_DeleteOnClose);
         about->setProductName(tr("Arbolito de Navidad"));
-        about->setProductIcon(QIcon(TreeScene::renderIcon(m_settings, 128)));
+        about->setProductIcon(TreeScene::appIcon());
         about->setVersion(QStringLiteral(APP_VERSION));
         about->setDescription(tr(
             "Un arbolito de Navidad flotante y personalizable para tu escritorio, hecho con Qt6 y DTK6.\n\n"
@@ -279,7 +279,7 @@ int main(int argc, char *argv[])
     app.setApplicationHomePage(QStringLiteral("https://deepinenespañol.org/"));
     app.setApplicationLicense(QStringLiteral("GPL-3.0+"));
 
-    app.setWindowIcon(QIcon(TreeScene::renderIcon(TreeSettings(), 128)));
+    app.setWindowIcon(TreeScene::appIcon());
 
     Controller controller;
     return app.exec();
