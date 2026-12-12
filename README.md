@@ -1,8 +1,22 @@
 # Arbolito de Navidad 🎄 (Qt6 + DTK6)
 
 Arbolito flotante, transparente y animado para el escritorio de Deepin.
+Hecho por la comunidad [Deepin en Español](https://deepinenespañol.org/).
+
+## Descargar
+
+Los paquetes `.deb` (amd64, arm64, riscv64, loong64) y `.uab` (linyaps) están en
+[Releases](https://github.com/deepin-espanol/arbolito-navidad/releases).
+Las versiones usan la fecha de compilación: `año.mes.día` (p. ej. `v2026.12.12`).
+
+```bash
+sudo apt install ./arbolito-navidad_*_amd64.deb
+```
 
 ## Compilar y ejecutar
+
+Dependencias (Deepin 25): `cmake qt6-base-dev qt6-svg-dev qt6-tools-dev qt6-l10n-tools
+libdtk6widget-dev`.
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -41,6 +55,18 @@ y "Restablecer este árbol" lo vuelve a su decoración de fábrica.
   La nieve de pantalla no bloquea los clics y sale en todos los monitores.
 - Mensaje propio y cuenta regresiva hasta el 25 de diciembre
 - Tamaño, opacidad, siempre encima, bloquear posición
+
+## Idiomas
+
+Español (original), inglés, chino simplificado, portugués, italiano y francés, en la interfaz y
+en el lanzador (`.desktop`). Las traducciones están en `translations/*.ts`; para actualizarlas
+tras cambiar textos:
+
+```bash
+cd translations && lupdate -source-language es ../src -ts arbolito-navidad_*.ts
+```
+
+Si el idioma del sistema no está traducido, se usa el inglés.
 
 La configuración se guarda en `~/.config/navidad/arbolito-navidad.conf`.
 
