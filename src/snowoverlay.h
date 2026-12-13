@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QElapsedTimer>
+#include <QHash>
+#include <QImage>
 #include <QPointF>
 #include <QTimer>
 #include <QVector>
@@ -36,10 +38,15 @@ private:
     };
 
     Flake makeFlake(bool anywhere) const;
+    const QImage &sprite(const Flake &f) const;
     QRect flakeRect(const Flake &f) const;
     void tick();
 
+    static constexpr int kTile = 64;   // bloques para calcular la zona a repintar
+
     QVector<Flake> m_flakes;
+    QVector<bool> m_dirtyTiles;
+    mutable QHash<quint32, QImage> m_sprites;
     QTimer m_timer;
     QElapsedTimer m_clock;
     double m_lastT = 0.0;
