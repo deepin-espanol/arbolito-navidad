@@ -15,7 +15,9 @@ RUN apt-get update && \
 
 COPY . /build
 
-RUN dpkg-buildpackage -us -uc -b && \
+# -jauto: compila con todos los núcleos (en arm64/riscv64/loong64 se emula con QEMU).
+# noddebs: no genera el paquete -dbgsym, que no se publica.
+RUN DEB_BUILD_OPTIONS="noddebs" dpkg-buildpackage -us -uc -b -jauto && \
     mkdir -p /output && \
     cp ../*.deb /output/
 
