@@ -78,6 +78,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # historial y etiquetas: el changelog lista los commits nuevos
 
       - name: Set package version (año.mes.día)
         run: sh .github/workflows/set-version.sh "${{ needs.check.outputs.version }}"
@@ -191,6 +193,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # historial y etiquetas: las notas listan los commits nuevos
 
       - name: Set package version (año.mes.día)
         run: sh .github/workflows/set-version.sh "${{ needs.check.outputs.version }}"
