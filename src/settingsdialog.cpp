@@ -318,6 +318,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     f3->addRow(tr("Opacidad (%)"), makeSlider(&TreeSettings::opacity, 20, 100, 5));
     f3->addRow(tr("Siempre encima"), makeSwitch(&TreeSettings::alwaysOnTop));
     f3->addRow(tr("Bloquear posición"), makeSwitch(&TreeSettings::locked));
+    f3->addRow(tr("Iniciar con el sistema"), makeSwitch(&TreeSettings::autostart));
 
     addContent(content);
     addButton(tr("Restablecer este árbol"));

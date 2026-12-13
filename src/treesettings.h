@@ -73,6 +73,7 @@ struct TreeSettings
     int opacity = 100;        // % 20..100
     bool alwaysOnTop = true;
     bool locked = false;
+    bool autostart = false;   // iniciar con la sesión (se guarda como lanzador en ~/.config/autostart)
 
     QPoint position { -1, -1 };
 

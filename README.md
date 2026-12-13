@@ -54,7 +54,7 @@ y "Restablecer este árbol" lo vuelve a su decoración de fábrica.
 - **Nieve**: solo en el arbolito, **en toda la pantalla** o en ambos, y su cantidad.
   La nieve de pantalla no bloquea los clics y sale en todos los monitores.
 - Mensaje propio y cuenta regresiva hasta el 25 de diciembre
-- Tamaño, opacidad, siempre encima, bloquear posición
+- Tamaño, opacidad, siempre encima, bloquear posición e **iniciar con el sistema**
 
 ## Idiomas
 

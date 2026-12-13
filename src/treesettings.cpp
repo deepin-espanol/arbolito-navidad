@@ -1,4 +1,5 @@
 #include "treesettings.h"
+#include "autostart.h"
 
 #include <QCoreApplication>
 #include <QSettings>
@@ -153,6 +154,7 @@ void TreeSettings::load()
     alwaysOnTop   = s.value("window/onTop", d.alwaysOnTop).toBool();
     locked        = s.value("window/locked", d.locked).toBool();
     position      = s.value("window/pos", d.position).toPoint();
+    autostart     = Autostart::isEnabled();
 }
 
 void TreeSettings::save() const

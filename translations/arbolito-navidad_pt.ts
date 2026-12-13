@@ -4,13 +4,13 @@
     <context>
         <name>Controller</name>
         <message>
-            <location filename="../src/main.cpp" line="47" />
-            <location filename="../src/main.cpp" line="154" />
+            <location filename="../src/main.cpp" line="48" />
+            <location filename="../src/main.cpp" line="158" />
             <source>Arbolito de Navidad</source>
             <translation>Arvorezinha de Natal</translation>
         </message>
         <message>
-            <location filename="../src/main.cpp" line="157" />
+            <location filename="../src/main.cpp" line="161" />
             <source>Un arbolito de Navidad flotante y personalizable para tu escritorio, hecho con Qt6 y DTK6.
 
 • Arrastra para moverlo
@@ -29,87 +29,92 @@ Hecho por la comunidad Deepin en Español.</source>
 Feito pela comunidade Deepin en Español.</translation>
         </message>
         <message>
-            <location filename="../src/main.cpp" line="164" />
+            <location filename="../src/main.cpp" line="168" />
             <source>Arbolito de Navidad es software libre bajo la licencia GPL-3.0 o posterior.</source>
             <translation>Arvorezinha de Natal é software livre sob a licença GPL-3.0 ou posterior.</translation>
         </message>
         <message>
-            <location filename="../src/main.cpp" line="195" />
+            <location filename="../src/main.cpp" line="199" />
             <source>Personalizar…</source>
             <translation>Personalizar…</translation>
         </message>
         <message>
-            <location filename="../src/main.cpp" line="196" />
+            <location filename="../src/main.cpp" line="200" />
             <source>Modelo de árbol</source>
             <translation>Modelo de árvore</translation>
         </message>
         <message>
-            <location filename="../src/main.cpp" line="213" />
+            <location filename="../src/main.cpp" line="217" />
             <source>Luces encendidas</source>
             <translation>Luzes acesas</translation>
         </message>
         <message>
-            <location filename="../src/main.cpp" line="214" />
+            <location filename="../src/main.cpp" line="218" />
             <source>Mapache de Deepin</source>
             <translation>Guaxinim do Deepin</translation>
         </message>
         <message>
-            <location filename="../src/main.cpp" line="215" />
+            <location filename="../src/main.cpp" line="219" />
             <source>Nieve</source>
             <translation>Neve</translation>
         </message>
         <message>
-            <location filename="../src/main.cpp" line="216" />
+            <location filename="../src/main.cpp" line="220" />
             <source>Dónde cae la nieve</source>
             <translation>Onde a neve cai</translation>
         </message>
         <message>
-            <location filename="../src/main.cpp" line="219" />
+            <location filename="../src/main.cpp" line="223" />
             <source>Solo en el arbolito</source>
             <translation>Só na árvore</translation>
         </message>
         <message>
-            <location filename="../src/main.cpp" line="219" />
+            <location filename="../src/main.cpp" line="223" />
             <source>En toda la pantalla</source>
             <translation>Na tela inteira</translation>
         </message>
         <message>
-            <location filename="../src/main.cpp" line="220" />
+            <location filename="../src/main.cpp" line="224" />
             <source>En el arbolito y la pantalla</source>
             <translation>Na árvore e na tela</translation>
         </message>
         <message>
-            <location filename="../src/main.cpp" line="234" />
+            <location filename="../src/main.cpp" line="238" />
             <source>Cuenta regresiva</source>
             <translation>Contagem regressiva</translation>
         </message>
         <message>
-            <location filename="../src/main.cpp" line="236" />
+            <location filename="../src/main.cpp" line="240" />
             <source>Siempre encima</source>
             <translation>Sempre visível</translation>
         </message>
         <message>
-            <location filename="../src/main.cpp" line="237" />
+            <location filename="../src/main.cpp" line="241" />
             <source>Bloquear posición</source>
             <translation>Travar posição</translation>
         </message>
         <message>
-            <location filename="../src/main.cpp" line="238" />
+            <location filename="../src/main.cpp" line="242" />
+            <source>Iniciar con el sistema</source>
+            <translation>Iniciar com o sistema</translation>
+        </message>
+        <message>
+            <location filename="../src/main.cpp" line="243" />
             <source>Ocultar arbolito</source>
             <translation>Ocultar árvore</translation>
         </message>
         <message>
-            <location filename="../src/main.cpp" line="238" />
+            <location filename="../src/main.cpp" line="243" />
             <source>Mostrar arbolito</source>
             <translation>Mostrar árvore</translation>
         </message>
         <message>
-            <location filename="../src/main.cpp" line="241" />
+            <location filename="../src/main.cpp" line="246" />
             <source>Acerca de</source>
             <translation>Sobre</translation>
         </message>
         <message>
-            <location filename="../src/main.cpp" line="242" />
+            <location filename="../src/main.cpp" line="247" />
             <source>Salir</source>
             <translation>Sair</translation>
         </message>
@@ -473,17 +478,22 @@ Feito pela comunidade Deepin en Español.</translation>
             <translation>Travar posição</translation>
         </message>
         <message>
-            <location filename="../src/settingsdialog.cpp" line="323" />
+            <location filename="../src/settingsdialog.cpp" line="321" />
+            <source>Iniciar con el sistema</source>
+            <translation>Iniciar com o sistema</translation>
+        </message>
+        <message>
+            <location filename="../src/settingsdialog.cpp" line="324" />
             <source>Restablecer este árbol</source>
             <translation>Restaurar esta árvore</translation>
         </message>
         <message>
-            <location filename="../src/settingsdialog.cpp" line="324" />
+            <location filename="../src/settingsdialog.cpp" line="325" />
             <source>Listo</source>
             <translation>Pronto</translation>
         </message>
         <message>
-            <location filename="../src/settingsdialog.cpp" line="381" />
+            <location filename="../src/settingsdialog.cpp" line="382" />
             <source>Elige un color</source>
             <translation>Escolha uma cor</translation>
         </message>
@@ -499,17 +509,17 @@ Feito pela comunidade Deepin en Español.</translation>
     <context>
         <name>TreeScene</name>
         <message>
-            <location filename="../src/treewidget.cpp" line="124" />
+            <location filename="../src/treewidget.cpp" line="125" />
             <source>¡Hoy es Navidad!</source>
             <translation>Hoje é Natal!</translation>
         </message>
         <message>
-            <location filename="../src/treewidget.cpp" line="126" />
+            <location filename="../src/treewidget.cpp" line="127" />
             <source>¡Mañana es Navidad!</source>
             <translation>Amanhã é Natal!</translation>
         </message>
         <message>
-            <location filename="../src/treewidget.cpp" line="127" />
+            <location filename="../src/treewidget.cpp" line="128" />
             <source>Faltan %1 días para Navidad</source>
             <translation>Faltam %1 dias para o Natal</translation>
         </message>
@@ -517,37 +527,37 @@ Feito pela comunidade Deepin en Español.</translation>
     <context>
         <name>TreeSettings</name>
         <message>
-            <location filename="../src/treesettings.cpp" line="19" />
+            <location filename="../src/treesettings.cpp" line="20" />
             <source>Pino clásico</source>
             <translation>Pinheiro clássico</translation>
         </message>
         <message>
-            <location filename="../src/treesettings.cpp" line="20" />
+            <location filename="../src/treesettings.cpp" line="21" />
             <source>Abeto alto</source>
             <translation>Abeto alto</translation>
         </message>
         <message>
-            <location filename="../src/treesettings.cpp" line="21" />
+            <location filename="../src/treesettings.cpp" line="22" />
             <source>Espiral de luces</source>
             <translation>Espiral de luzes</translation>
         </message>
         <message>
-            <location filename="../src/treesettings.cpp" line="22" />
+            <location filename="../src/treesettings.cpp" line="23" />
             <source>Nevado</source>
             <translation>Nevado</translation>
         </message>
         <message>
-            <location filename="../src/treesettings.cpp" line="23" />
+            <location filename="../src/treesettings.cpp" line="24" />
             <source>Pixel art</source>
             <translation>Pixel art</translation>
         </message>
         <message>
-            <location filename="../src/treesettings.cpp" line="24" />
+            <location filename="../src/treesettings.cpp" line="25" />
             <source>Deepin</source>
             <translation>Deepin</translation>
         </message>
         <message>
-            <location filename="../src/treesettings.cpp" line="25" />
+            <location filename="../src/treesettings.cpp" line="26" />
             <source>Realista</source>
             <translation>Realista</translation>
         </message>
@@ -560,7 +570,7 @@ Feito pela comunidade Deepin en Español.</translation>
     <context>
         <name>TreeWidget</name>
         <message>
-            <location filename="../src/treewidget.cpp" line="1388" />
+            <location filename="../src/treewidget.cpp" line="1754" />
             <source>Arbolito de Navidad</source>
             <translation>Arvorezinha de Natal</translation>
         </message>
@@ -568,8 +578,8 @@ Feito pela comunidade Deepin en Español.</translation>
     <context>
         <name>main</name>
         <message>
-            <location filename="../src/main.cpp" line="276" />
-            <location filename="../src/main.cpp" line="277" />
+            <location filename="../src/main.cpp" line="282" />
+            <location filename="../src/main.cpp" line="283" />
             <source>Arbolito de Navidad</source>
             <translation>Arvorezinha de Natal</translation>
         </message>

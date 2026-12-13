@@ -1,3 +1,4 @@
+#include "autostart.h"
 #include "settingsdialog.h"
 #include "snowoverlay.h"
 #include "treesettings.h"
@@ -76,7 +77,10 @@ private:
                 || s.lightMode != m_settings.lightMode || s.lightColor != m_settings.lightColor
                 || s.treeModel != m_settings.treeModel || s.topper != m_settings.topper
                 || s.ornamentStyle != m_settings.ornamentStyle;
+        if (s.autostart != m_settings.autostart && !Autostart::setEnabled(s.autostart))
+            qWarning("No se pudo cambiar el arranque automático");
         m_settings = s;
+        m_settings.autostart = Autostart::isEnabled();
         m_settings.position = m_tree.settings().position;
         m_tree.applySettings(m_settings);
         updateOverlays();
@@ -235,6 +239,7 @@ private:
         m_menu->addSeparator();
         toggle(tr("Siempre encima"), &TreeSettings::alwaysOnTop);
         toggle(tr("Bloquear posición"), &TreeSettings::locked);
+        toggle(tr("Iniciar con el sistema"), &TreeSettings::autostart);
         m_menu->addAction(m_tree.isVisible() ? tr("Ocultar arbolito") : tr("Mostrar arbolito"),
                           this, [this] { setTreeVisible(!m_tree.isVisible()); });
         m_menu->addSeparator();
