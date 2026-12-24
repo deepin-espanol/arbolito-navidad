@@ -48,7 +48,7 @@ fi
 # La ficha de AppStream lleva la lista de versiones: agregar esta si falta
 metainfo=data/org.deepinenespanol.arbolito-navidad.metainfo.xml
 if [ -f "$metainfo" ] && ! grep -q "<release version=\"$version\"" "$metainfo"; then
-    date=$(echo "$version" | tr . -)
+    date=$(echo "$version" | cut -d. -f1-3 | tr . -)   # 2026.12.24.1 → 2026-12-24
     sed -i "s|^\(  *\)<releases>|&\n\1  <release version=\"$version\" date=\"$date\"/>|" "$metainfo"
 fi
 
