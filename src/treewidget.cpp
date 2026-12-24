@@ -188,7 +188,7 @@ QPointF randomPointInTree(QRandomGenerator &rng, const QVector<Tier> &tiers)
     return QPointF(x, y);
 }
 
-// Caché en disco de imágenes que cuesta generar (abeto realista, cara del mapache):
+// Caché en disco de imágenes que cuesta generar (el abeto realista):
 // así el arbolito arranca rápido. El nombre lleva lo que las define.
 QString cacheFile(const QString &name)
 {
@@ -229,6 +229,231 @@ QImage squareCrop(const QImage &src, int size)
     return sq.scaled(size, size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
         .convertToFormat(QImage::Format_ARGB32_Premultiplied);
 }
+
+// ── Mapache de Deepin en Español ──
+// Cara ancha con borde crema y blanco, antifaz marrón, hocico y franja blancos,
+// ojitos cerrados de risa, boquita abierta y gorro de Santa. Se dibuja centrada
+// en el origen con unas 100 unidades de ancho; quien la usa la escala y la inclina.
+namespace Mapache {
+const QColor brown("#7a5c44"), brownDark("#5e4434"), beige("#b4a88f"), white("#f8f8f6"),
+    shade("#dfe4ea"), ink("#42190f"), red("#c62a24"), redDark("#9b1c18");
+
+// Borde "de peluche": la forma con bultitos a lo largo de los lados indicados.
+QPainterPath fluffy(const QRectF &r, double bump)
+{
+    QPainterPath f;
+    f.setFillRule(Qt::WindingFill);
+    f.addRoundedRect(r, r.height() / 2, r.height() / 2);
+    const int n = qMax(2, int(r.width() / (bump * 1.7)));
+    for (int i = 0; i <= n; ++i) {
+        const double x = r.left() + r.height() * 0.3 + (r.width() - r.height() * 0.6) * i / n;
+        f.addEllipse(QPointF(x, r.top() + bump * 0.45), bump, bump * 0.85);
+        f.addEllipse(QPointF(x + (r.width() / n) * 0.5, r.bottom() - bump * 0.45), bump, bump * 0.85);
+    }
+    return f.simplified();
+}
+
+QPainterPath pompom(const QPointF &c, double r)
+{
+    QPainterPath f;
+    f.setFillRule(Qt::WindingFill);
+    f.addEllipse(c, r, r);
+    for (int i = 0; i < 9; ++i) {
+        const double a = i * 2 * M_PI / 9;
+        f.addEllipse(c + QPointF(std::cos(a), std::sin(a)) * r * 0.82, r * 0.32, r * 0.32);
+    }
+    return f.simplified();
+}
+
+void paintFluff(QPainter &p, const QPainterPath &f, const QRectF &box)
+{
+    QLinearGradient g(0, box.top(), 0, box.bottom());
+    g.setColorAt(0, Qt::white);
+    g.setColorAt(0.55, white);
+    g.setColorAt(1, shade);
+    p.setBrush(g);
+    p.setPen(QPen(QColor(150, 160, 175, 120), 0.8));
+    p.drawPath(f);
+    p.setPen(Qt::NoPen);
+}
+
+void paintHead(QPainter &p, double t)
+{
+    p.save();
+    p.setPen(Qt::NoPen);
+
+    // Orejas puntiagudas, marrones con el interior blanco (detrás de la cabeza)
+    for (double sx : { -1.0, 1.0 }) {
+        QPainterPath e;
+        e.moveTo(sx * 45, 2);
+        e.cubicTo(sx * 55, -10, sx * 63, -27, sx * 61, -43);
+        e.cubicTo(sx * 48, -43, sx * 32, -37, sx * 19, -27);
+        e.closeSubpath();
+        p.setBrush(brown);
+        p.setPen(QPen(brownDark, 1.2));
+        p.drawPath(e);
+        p.setPen(Qt::NoPen);
+        QPainterPath in;
+        in.moveTo(sx * 41, -5);
+        in.cubicTo(sx * 49, -15, sx * 55, -27, sx * 55, -37.5);
+        in.cubicTo(sx * 45, -36.5, sx * 34, -32, sx * 26, -25);
+        in.closeSubpath();
+        p.setBrush(white);
+        p.drawPath(in);
+    }
+
+    // Cara: antifaz marrón con borde blanco y, por fuera, un ribete crema
+    QPainterPath head;
+    head.moveTo(0, -28);
+    head.cubicTo(28, -28, 46, -20, 46, -1);
+    head.cubicTo(46, 18, 28, 28, 0, 28);
+    head.cubicTo(-28, 28, -46, 18, -46, -1);
+    head.cubicTo(-46, -20, -28, -28, 0, -28);
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(beige, 13, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.drawPath(head);
+    p.setPen(QPen(white, 7, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.drawPath(head);
+    p.setPen(Qt::NoPen);
+    p.setBrush(brown);
+    p.drawPath(head);
+
+    p.save();
+    p.setClipPath(head);
+    // Franja de la frente (blanca, ribeteada de crema) que baja hasta el hocico
+    p.setBrush(beige);
+    p.drawRoundedRect(QRectF(-7, -34, 14, 36), 6, 6);
+    p.setBrush(white);
+    p.drawRoundedRect(QRectF(-4.6, -34, 9.2, 36), 4.6, 4.6);
+    // Hocico blanco
+    QPainterPath muzzle;
+    muzzle.moveTo(0, -2);
+    muzzle.cubicTo(10, -2, 18, 6, 22, 17);
+    muzzle.cubicTo(25, 26, 18, 34, 0, 34);
+    muzzle.cubicTo(-18, 34, -25, 26, -22, 17);
+    muzzle.cubicTo(-18, 6, -10, -2, 0, -2);
+    p.drawPath(muzzle);
+    p.restore();
+
+    // Ojos cerrados de risa, con pestañas
+    const double squint = 0.5 + 0.5 * std::sin(t * 2.3);
+    for (double sx : { -1.0, 1.0 }) {
+        const QPointF e(sx * 20, -6);
+        QPainterPath lash;
+        lash.moveTo(e + QPointF(-6.5, -3.2));
+        lash.quadTo(e + QPointF(0, -9.5 - squint), e + QPointF(6.5, -3.2));
+        p.setPen(QPen(brownDark.darker(125), 1.6, Qt::SolidLine, Qt::RoundCap));
+        p.setBrush(Qt::NoBrush);
+        p.drawPath(lash);
+        QPainterPath lid;
+        lid.moveTo(e + QPointF(-8, 1.5));
+        lid.quadTo(e + QPointF(0, -6.5 - squint), e + QPointF(8, 1.5));
+        p.setPen(QPen(ink, 3.4, Qt::SolidLine, Qt::RoundCap));
+        p.drawPath(lid);
+    }
+    p.setPen(Qt::NoPen);
+
+    // Nariz
+    QPainterPath nose;
+    nose.moveTo(-6, 2);
+    nose.cubicTo(-6, -1.2, 6, -1.2, 6, 2);
+    nose.cubicTo(6, 5.5, 2, 8, 0, 8);
+    nose.cubicTo(-2, 8, -6, 5.5, -6, 2);
+    p.setBrush(ink);
+    p.drawPath(nose);
+    p.setBrush(QColor(255, 255, 255, 150));
+    p.drawEllipse(QPointF(-2.2, 1.6), 1.8, 1.0);
+    p.setPen(QPen(ink, 1.5, Qt::SolidLine, Qt::RoundCap));
+    p.drawLine(QPointF(0, 7.5), QPointF(0, 11));
+    p.setPen(Qt::NoPen);
+
+    // Boquita abierta con lengua
+    const double open = 6.4 + 0.8 * std::sin(t * 2.3);
+    QPainterPath mouth;
+    mouth.moveTo(-6.5, 11);
+    mouth.lineTo(6.5, 11);
+    mouth.cubicTo(6.5, 11 + open, -6.5, 11 + open, -6.5, 11);
+    p.setBrush(QColor("#c43a30"));
+    p.drawPath(mouth);
+    p.save();
+    p.setClipPath(mouth);
+    p.setBrush(QColor("#f27b6c"));
+    p.drawEllipse(QPointF(0.5, 11 + open * 0.85), 4.4, 3.0);
+    p.restore();
+
+    // Gorro de Santa: la punta cae hacia la derecha y termina en un pompón
+    const double bob = std::sin(t * 1.7 + 0.6);
+    QPainterPath hat;
+    hat.moveTo(-38, -30);
+    hat.cubicTo(-36, -54, -14, -70, 12, -70);
+    hat.cubicTo(26, -70, 36, -64 + bob, 42, -54 + bob * 2);
+    hat.cubicTo(38, -50 + bob, 34, -50, 30, -52);
+    hat.cubicTo(24, -48, 24, -40, 28, -30);
+    hat.closeSubpath();
+    QLinearGradient hg(-30, -60, 20, -30);
+    hg.setColorAt(0, red.lighter(112));
+    hg.setColorAt(1, red);
+    p.setBrush(hg);
+    p.drawPath(hat);
+    p.save();
+    p.setClipPath(hat);
+    QPainterPath fold;
+    fold.moveTo(10, -72);
+    fold.cubicTo(22, -58, 14, -44, 17, -30);
+    fold.lineTo(46, -30);
+    fold.lineTo(46, -72);
+    fold.closeSubpath();
+    p.setBrush(redDark);
+    p.drawPath(fold);
+    p.restore();
+    const QRectF brimBox(-45, -38, 78, 15);
+    paintFluff(p, fluffy(brimBox, 3.4), brimBox);
+    const QPointF pc(42, -54 + bob * 2);
+    paintFluff(p, pompom(pc, 8.2), QRectF(pc.x() - 9, pc.y() - 9, 18, 18));
+
+    p.restore();
+}
+
+// Bufanda roja alrededor del cuello (en el marco de la cabeza), con la punta suelta
+void paintScarf(QPainter &p, double t)
+{
+    p.save();
+    p.setPen(Qt::NoPen);
+    const double wave = std::sin(t * 3.1);
+    QPainterPath end;
+    end.moveTo(16, 26);
+    end.cubicTo(30, 34, 36 + wave * 3, 44, 34 + wave * 5, 56);
+    end.lineTo(22 + wave * 5, 56);
+    end.cubicTo(24 + wave * 3, 46, 16, 38, 6, 32);
+    end.closeSubpath();
+    p.setBrush(redDark);
+    p.drawPath(end);
+    p.setPen(QPen(QColor(255, 255, 255, 170), 1.4, Qt::SolidLine, Qt::RoundCap));
+    for (int i = 0; i < 4; ++i) {   // flecos
+        const double x = 23 + wave * 5 + i * 3.6;
+        p.drawLine(QPointF(x, 56), QPointF(x + wave, 60));
+    }
+    p.setPen(Qt::NoPen);
+    QPainterPath band;
+    band.moveTo(-30, 20);
+    band.cubicTo(-12, 30, 14, 30, 34, 18);
+    band.lineTo(36, 28);
+    band.cubicTo(14, 41, -12, 41, -32, 30);
+    band.closeSubpath();
+    QLinearGradient g(0, 18, 0, 40);
+    g.setColorAt(0, red.lighter(110));
+    g.setColorAt(1, red.darker(110));
+    p.setBrush(g);
+    p.drawPath(band);
+    p.setPen(QPen(redDark, 1.2, Qt::SolidLine, Qt::RoundCap));
+    p.setBrush(Qt::NoBrush);
+    QPainterPath knit;
+    knit.moveTo(-26, 26);
+    knit.cubicTo(-10, 34, 12, 34, 32, 23);
+    p.drawPath(knit);
+    p.restore();
+}
+} // namespace Mapache
 
 } // namespace
 
@@ -388,36 +613,31 @@ QIcon TreeScene::appIcon()
 
 const QImage &TreeScene::raccoonFace()
 {
+    // La cara del mapache para las bolas y la sorpresa del regalo: la misma del
+    // mapache que está al pie del árbol, sobre un cielo de invierno.
     static QImage img;
-    static bool tried = false;
-    if (tried)
-        return img;
-    tried = true;
-
-    // El mapache, mascota de Deepin, viene en uno de los fondos de pantalla del sistema.
-    // Decodificar ese JPEG grande tarda: la cara recortada se guarda en caché.
-    const QString wallpaper = QStringLiteral("/usr/share/wallpapers/deepin/deepin_raccoon.jpg");
-    const QFileInfo wi(wallpaper);
-    const QString cached = wi.exists()
-            ? cacheFile(QStringLiteral("mapache-v1-%1-%2.png").arg(wi.size()).arg(wi.lastModified().toSecsSinceEpoch()))
-            : QString();
-    img = loadCached(cached, QSize(160, 160));
     if (!img.isNull())
         return img;
-    QImageReader reader(wallpaper);
-    const QSize full = reader.size();
-    if (full.isValid()) {
-        // Zona de la cara (proporcional, para no depender de la resolución exacta).
-        const int side = int(full.width() * 0.172);
-        const QRect face(int(full.width() * 0.418), int(full.height() * 0.352), side, side);
-        reader.setClipRect(face);
-        reader.setScaledSize(QSize(160, 160));
-        img = reader.read().convertToFormat(QImage::Format_ARGB32_Premultiplied);
-        if (!img.isNull())
-            storeCached(cached, img, QStringLiteral("mapache-"), 1);
+    img = QImage(160, 160, QImage::Format_ARGB32_Premultiplied);
+    QPainter p(&img);
+    p.setRenderHint(QPainter::Antialiasing);
+    QRadialGradient sky(QPointF(56, 44), 140);
+    sky.setColorAt(0, QColor("#eef7fe"));
+    sky.setColorAt(1, QColor("#8ec3ea"));
+    p.fillRect(img.rect(), sky);
+    p.translate(80, 97);
+    p.rotate(-8);
+    p.scale(1.3, 1.3);
+    Mapache::paintHead(p, 0.0);
+    p.end();
+
+    // Las versiones anteriores guardaban en caché un recorte del fondo de pantalla.
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    if (!dir.isEmpty()) {
+        QDir d(dir);
+        for (const QString &f : d.entryList({ QStringLiteral("mapache-*.png") }, QDir::Files))
+            d.remove(f);
     }
-    if (img.isNull())
-        img = deepinLogo();   // si no está el fondo, usar el logo
     return img;
 }
 
@@ -1222,13 +1442,11 @@ void TreeScene::paintGroundSnow(QPainter &p) const
 
 void TreeScene::paintRaccoon(QPainter &p, double t) const
 {
-    // Mapache de Deepin, la mascota: cabeza ancha con antifaz marrón ribeteado de
-    // crema, franja blanca en la cara, camiseta azul de "deepin", zapatillas
-    // blancas y cola a rayas. Para la ocasión, con gorro de Santa.
-    const QColor fur("#e3ad7c"), furLight("#f7d7b3"), furShade("#c98d5c"), furDark("#a8683f");
-    const QColor maskC("#7a4a2c"), maskDark("#5a321c"), rim("#fbe7cf"), white("#fffaf3"), ink("#2a1a12");
-    const QColor shirt("#2f7cf6"), shirtDark("#1a56c9");
-    const QColor edge(120, 70, 40, 110);   // contorno suave para que se lea a tamaño pequeño
+    // El mapache de Deepin en Español al pie del árbol: cabezota con gorro de Santa
+    // y bufanda roja, cuerpecito marrón y cola a rayas. Da saltitos y saluda.
+    using namespace Mapache;
+    const QColor edge(60, 40, 30, 130);
+    const QColor belly("#f1ebe1");
     const double hop = std::abs(std::sin(t * 2.4)) * 1.4;
 
     p.save();
@@ -1244,10 +1462,10 @@ void TreeScene::paintRaccoon(QPainter &p, double t) const
 
     p.translate(0, -hop);
 
-    // ── Cola: esponjosa, con anillos oscuros y la punta oscura ──
+    // ── Cola: esponjosa, clara con anillos marrones y la punta oscura ──
     {
         const double sway = std::sin(t * 2.0) * 4.0;
-        const QPointF a(-5, -15), b(-24, -13), c(-31 + sway, -30), d(-21 + sway * 1.4, -45);
+        const QPointF a(-5, -12), b(-24, -11), c(-31 + sway, -28), d(-21 + sway * 1.4, -43);
         auto at = [&](double u) {
             const double v = 1 - u;
             return v * v * v * a + 3 * v * v * u * b + 3 * v * u * u * c + u * u * u * d;
@@ -1260,7 +1478,7 @@ void TreeScene::paintRaccoon(QPainter &p, double t) const
             const QPointF tg = at(qMin(1.0, u + 0.01)) - at(qMax(0.0, u - 0.01));
             const double len = std::hypot(tg.x(), tg.y());
             const QPointF nrm(-tg.y() / len, tg.x() / len);
-            double w = 3.0 + 2.1 * std::sin(M_PI * qMin(1.0, u * 1.1));
+            double w = 3.0 + 2.3 * std::sin(M_PI * qMin(1.0, u * 1.1));
             if (u > 0.86)
                 w *= std::sqrt(qMax(0.0, (1 - u) / 0.14));
             left << q + nrm * w;
@@ -1275,8 +1493,8 @@ void TreeScene::paintRaccoon(QPainter &p, double t) const
         tail.closeSubpath();
 
         QLinearGradient tgr(-34, -30, -10, -30);
-        tgr.setColorAt(0, furLight);
-        tgr.setColorAt(1, furShade);
+        tgr.setColorAt(0, white);
+        tgr.setColorAt(1, beige.lighter(115));
         p.setBrush(tgr);
         p.drawPath(tail);
 
@@ -1288,17 +1506,10 @@ void TreeScene::paintRaccoon(QPainter &p, double t) const
             band.moveTo(at(r[0]));
             for (int k = 1; k <= 6; ++k)
                 band.lineTo(at(r[0] + (qMin(1.0, r[1]) - r[0]) * k / 6.0));
-            p.setPen(QPen(r[0] > 0.8 ? maskDark : maskC, 16, Qt::SolidLine, Qt::FlatCap));
+            p.setPen(QPen(r[0] > 0.8 ? brownDark : brown, 16, Qt::SolidLine, Qt::FlatCap));
             p.setBrush(Qt::NoBrush);
             p.drawPath(band);
         }
-        // Brillo a lo largo de la cola
-        p.setPen(QPen(QColor(255, 255, 255, 50), 2.2, Qt::SolidLine, Qt::RoundCap));
-        QPainterPath gloss;
-        gloss.moveTo(at(0.12) + QPointF(1.5, -2));
-        for (int k = 1; k <= 10; ++k)
-            gloss.lineTo(at(0.12 + 0.7 * k / 10.0) + QPointF(1.6, -1.6));
-        p.drawPath(gloss);
         p.restore();
         p.setPen(QPen(edge, 0.6));
         p.setBrush(Qt::NoBrush);
@@ -1306,332 +1517,55 @@ void TreeScene::paintRaccoon(QPainter &p, double t) const
         p.setPen(Qt::NoPen);
     }
 
-    // ── Piernas y zapatillas ──
+    // ── Patas ──
     for (double sx : { -1.0, 1.0 }) {
-        QLinearGradient lg(sx * 5 - 3, 0, sx * 5 + 3, 0);
-        lg.setColorAt(0, sx < 0 ? fur : furShade);
-        lg.setColorAt(1, sx < 0 ? furShade : fur);
-        p.setBrush(lg);
+        p.setBrush(brown);
         p.setPen(QPen(edge, 0.5));
-        p.drawRoundedRect(QRectF(sx * 5 - 3, -14, 6, 12), 2.6, 2.6);
+        p.drawRoundedRect(QRectF(sx * 5 - 3.2, -11, 6.4, 10), 3, 3);
+        p.setBrush(brownDark);
+        p.drawEllipse(QPointF(sx * 5.8, -1.8), 4.2, 2.3);
         p.setPen(Qt::NoPen);
-        // Zapatilla: suela gris, cuerpo blanco, punta redondeada y detalle azul
-        // (las puntas miran hacia fuera)
-        const double cx = sx * 5.8;
-        p.setBrush(QColor("#b9c4d2"));
-        p.drawRoundedRect(QRectF(cx - 5.2, -2.6, 10.4, 2.8), 1.4, 1.4);
-        QPainterPath shoe;
-        shoe.moveTo(cx - sx * 4.4, -1.6);
-        shoe.lineTo(cx - sx * 4.4, -4.6);
-        shoe.quadTo(cx - sx * 4.4, -6.8, cx - sx * 1.4, -6.8);
-        shoe.quadTo(cx + sx * 2.4, -6.6, cx + sx * 4.8, -3.0);
-        shoe.lineTo(cx + sx * 4.8, -1.6);
-        shoe.closeSubpath();
-        QLinearGradient zg(0, -6.2, 0, -1.6);
-        zg.setColorAt(0, Qt::white);
-        zg.setColorAt(1, QColor("#e3e9f1"));
-        p.setBrush(zg);
-        p.setPen(QPen(QColor(140, 155, 175, 150), 0.5));
-        p.drawPath(shoe);
-        p.setPen(QPen(shirt, 0.9, Qt::SolidLine, Qt::RoundCap));
-        p.drawLine(QPointF(cx - sx * 2.8, -3.2), QPointF(cx + sx * 1.6, -3.2));
-        p.setPen(QPen(QColor(150, 165, 185), 0.45, Qt::SolidLine, Qt::RoundCap));
-        p.drawLine(QPointF(cx - sx * 2.2, -5.6), QPointF(cx - sx * 0.2, -5.0));   // cordones
-        p.drawLine(QPointF(cx - sx * 2.0, -4.6), QPointF(cx + sx * 0.2, -4.2));
-        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(255, 255, 255, 45));
+        p.drawEllipse(QPointF(sx * 5.8 - 1, -2.6), 2.2, 0.8);
     }
 
-    // ── Barriga (asoma bajo la camiseta) ──
-    p.setBrush(fur);
+    // ── Cuerpo con la barriga clara ──
+    QLinearGradient bg(-10, 0, 10, 0);
+    bg.setColorAt(0, brown.lighter(112));
+    bg.setColorAt(1, brown.darker(110));
+    p.setBrush(bg);
     p.setPen(QPen(edge, 0.5));
-    p.drawRoundedRect(QRectF(-10, -20, 20, 10), 4.8, 4.8);
+    p.drawRoundedRect(QRectF(-10.5, -31, 21, 25), 9, 9);
     p.setPen(Qt::NoPen);
-    p.setBrush(furLight);
-    p.drawEllipse(QPointF(0, -14.5), 5.6, 3.4);
+    p.setBrush(belly);
+    p.drawEllipse(QPointF(0, -16), 6.6, 8.2);
 
     // ── Brazos ──
     auto arm = [&](double x, double y, double angle) {
         p.save();
         p.translate(x, y);
         p.rotate(angle);
-        QLinearGradient ag(0, -3.4, 0, 3.4);
-        ag.setColorAt(0, shirt.lighter(110));
-        ag.setColorAt(1, shirtDark);
-        p.setBrush(ag);
-        p.setPen(QPen(shirtDark.darker(120), 0.5));
-        p.drawRoundedRect(QRectF(-1, -3.4, 12, 6.8), 3.4, 3.4);
-        p.setPen(Qt::NoPen);
-        p.setBrush(shirtDark);
-        p.drawRoundedRect(QRectF(9.2, -3.4, 1.8, 6.8), 0.9, 0.9);   // puño
-        // Mano con deditos
-        p.setBrush(fur);
+        p.setBrush(brown);
         p.setPen(QPen(edge, 0.5));
-        p.drawEllipse(QPointF(13, 0), 3.4, 3.2);
-        p.setPen(QPen(furDark, 0.55, Qt::SolidLine, Qt::RoundCap));
-        p.drawLine(QPointF(14.6, -1.2), QPointF(16.0, -1.4));
-        p.drawLine(QPointF(14.9, 0.4), QPointF(16.3, 0.4));
+        p.drawRoundedRect(QRectF(-1, -2.8, 11.5, 5.6), 2.8, 2.8);
+        p.setBrush(brownDark);
+        p.drawEllipse(QPointF(11.4, 0), 3.0, 2.9);
         p.setPen(Qt::NoPen);
         p.restore();
     };
-    arm(-8, -29, 150);   // el izquierdo, abierto hacia fuera
+    arm(-8, -24, 135);   // el izquierdo, abierto hacia fuera
 
-    // ── Camiseta azul con "deepin" ──
-    QPainterPath tee;
-    tee.moveTo(-6.5, -35);
-    tee.quadTo(0, -32.2, 6.5, -35);
-    tee.quadTo(11.5, -34.2, 12, -29);
-    tee.lineTo(12.4, -18.5);
-    tee.quadTo(12.4, -15.2, 9, -15.2);
-    tee.lineTo(-9, -15.2);
-    tee.quadTo(-12.4, -15.2, -12.4, -18.5);
-    tee.lineTo(-12, -29);
-    tee.quadTo(-11.5, -34.2, -6.5, -35);
-    tee.closeSubpath();
-    QLinearGradient sg(-12, 0, 12, 0);
-    sg.setColorAt(0, shirt.lighter(118));
-    sg.setColorAt(0.45, shirt);
-    sg.setColorAt(1, shirtDark);
-    p.setBrush(sg);
-    p.drawPath(tee);
+    // ── Cabeza (ladeada, como en el logo) y bufanda ──
     p.save();
-    p.setClipPath(tee);
-    p.setBrush(shirtDark);
-    p.drawRect(QRectF(-13, -17.4, 26, 2.4));                  // dobladillo
-    p.setBrush(QColor(10, 30, 80, 70));
-    p.drawEllipse(QPointF(0, -34.2), 13, 4.2);                // sombra de la cabeza
-    p.restore();
-    p.setPen(QPen(shirtDark, 1.1, Qt::SolidLine, Qt::RoundCap));
-    p.setBrush(Qt::NoBrush);
-    QPainterPath collar;
-    collar.moveTo(-6.5, -34.7);
-    collar.quadTo(0, -31.8, 6.5, -34.7);
-    p.drawPath(collar);
-    p.setPen(QPen(shirtDark.darker(115), 0.5));
-    p.drawPath(tee);
-    p.setPen(Qt::NoPen);
-    {
-        QFont f = QApplication::font();
-        f.setPixelSize(48);
-        f.setWeight(QFont::DemiBold);
-        f.setLetterSpacing(QFont::PercentageSpacing, 96);
-        QPainterPath text;
-        text.addText(0, 0, f, QStringLiteral("deepin"));
-        const QRectF br = text.boundingRect();
-        p.save();
-        p.translate(0, -24.4);
-        const double k = 14.0 / br.width();
-        p.scale(k, k);
-        p.translate(-br.center());
-        p.setBrush(QColor(255, 255, 255, 240));
-        p.drawPath(text);
-        p.restore();
-    }
-
-    // ── Cabeza ──
-    p.save();
-    p.translate(0, -46);
-    p.rotate(std::sin(t * 1.7) * 4);
-
-    // Orejas puntiagudas, blancas por dentro con un mechón
-    for (double sx : { -1.0, 1.0 }) {
-        QPainterPath e;
-        e.moveTo(sx * 7.5, -11);
-        e.quadTo(sx * 14.5, -24.5, sx * 19.5, -23.5);
-        e.quadTo(sx * 22.5, -14, sx * 19.5, -5.5);
-        e.closeSubpath();
-        QLinearGradient eg(sx * 10, -22, sx * 19, -8);
-        eg.setColorAt(0, fur);
-        eg.setColorAt(1, furShade);
-        p.setBrush(eg);
-        p.setPen(QPen(edge, 0.6));
-        p.drawPath(e);
-        p.setPen(Qt::NoPen);
-        QPainterPath in;
-        in.moveTo(sx * 10.8, -11);
-        in.quadTo(sx * 15.5, -20, sx * 18.2, -19.8);
-        in.quadTo(sx * 19.8, -14, sx * 17.6, -8.5);
-        in.closeSubpath();
-        QLinearGradient ig(sx * 14, -20, sx * 16, -9);
-        ig.setColorAt(0, white);
-        ig.setColorAt(1, QColor("#f3d9c8"));
-        p.setBrush(ig);
-        p.drawPath(in);
-        p.setPen(QPen(furShade, 0.6, Qt::SolidLine, Qt::RoundCap));
-        p.drawLine(QPointF(sx * 14.2, -12.5), QPointF(sx * 16.2, -16.5));
-        p.setPen(Qt::NoPen);
-    }
-
-    // Contorno de la cabeza: ancho, más alto por arriba y con mejillas abultadas
-    QPainterPath head;
-    head.moveTo(0, -15.5);
-    head.cubicTo(14.5, -15.5, 23.5, -9, 23.5, 0);
-    head.cubicTo(23.5, 8.5, 15, 12.5, 0, 12.5);
-    head.cubicTo(-15, 12.5, -23.5, 8.5, -23.5, 0);
-    head.cubicTo(-23.5, -9, -14.5, -15.5, 0, -15.5);
-    QRadialGradient hg(QPointF(-6, -9), 32);
-    hg.setColorAt(0, furLight);
-    hg.setColorAt(0.6, fur);
-    hg.setColorAt(1, furShade);
-    p.setBrush(hg);
-    p.setPen(QPen(edge, 0.7));
-    p.drawPath(head);
-    p.setPen(Qt::NoPen);
-
-    // Antifaz: dos manchas grandes con relieve, ribeteadas de crema
-    for (double sx : { -1.0, 1.0 }) {
-        QPainterPath m;
-        m.moveTo(sx * 2.2, -8.5);
-        m.cubicTo(sx * 9, -13, sx * 20.5, -11, sx * 22, -2);
-        m.cubicTo(sx * 23, 6.2, sx * 16, 10.8, sx * 9.5, 9.2);
-        m.cubicTo(sx * 4.5, 8.2, sx * 1.6, 3, sx * 2.2, -8.5);
-        m.closeSubpath();
-        p.setPen(QPen(rim, 2.0));
-        QRadialGradient mg(QPointF(sx * 11, -5), 15);
-        mg.setColorAt(0, maskC.lighter(125));
-        mg.setColorAt(0.7, maskC);
-        mg.setColorAt(1, maskDark);
-        p.setBrush(mg);
-        p.drawPath(m);
-    }
-    p.setPen(Qt::NoPen);
-
-    // Franja blanca del centro de la cara hasta el hocico
-    QPainterPath blaze;
-    blaze.moveTo(-2.2, -10.8);
-    blaze.quadTo(0, -11.8, 2.2, -10.8);
-    blaze.cubicTo(3.2, -4, 4, 0, 8.6, 4);
-    blaze.cubicTo(10.2, 9.4, 5, 12.5, 0, 12.5);
-    blaze.cubicTo(-5, 12.5, -10.2, 9.4, -8.6, 4);
-    blaze.cubicTo(-4, 0, -3.2, -4, -2.2, -10.8);
-    QLinearGradient bg(0, -11, 0, 12.5);
-    bg.setColorAt(0, white);
-    bg.setColorAt(0.75, white);
-    bg.setColorAt(1, QColor("#efdcc8"));
-    p.setBrush(bg);
-    p.drawPath(blaze);
-
-    // Puntos de la frente
-    p.setBrush(furDark);
-    p.drawEllipse(QPointF(-2.7, -12.9), 1.35, 1.2);
-    p.drawEllipse(QPointF(2.7, -12.9), 1.35, 1.2);
-
-    // Ojos grandes y brillantes: miran a un lado y a otro, parpadean y a veces
-    // guiña el derecho, como en el fondo de pantalla de Deepin.
-    const double cyc = std::fmod(t, 6.0);
-    const bool blink = std::fmod(t, 4.3) < 0.13;
-    const bool wink = cyc > 4.6 && cyc < 5.5;
-    const QPointF look(0.75 * std::sin(t * 0.55), 0.25 * std::sin(t * 0.9));
-    for (double sx : { -1.0, 1.0 }) {
-        const QPointF e(sx * 10.2, -1.6);
-        if (blink || (wink && sx > 0)) {
-            QPainterPath lid;
-            lid.moveTo(e + QPointF(-3.4, 0.7));
-            lid.quadTo(e + QPointF(0, -2.8), e + QPointF(3.4, 0.7));
-            p.setPen(QPen(ink, 1.3, Qt::SolidLine, Qt::RoundCap));
-            p.setBrush(Qt::NoBrush);
-            p.drawPath(lid);
-            p.drawLine(e + QPointF(sx * 2.8, -0.6), e + QPointF(sx * 4.3, -1.9));
-            p.drawLine(e + QPointF(sx * 1.4, -1.5), e + QPointF(sx * 2.2, -3.0));
-            p.setPen(Qt::NoPen);
-        } else {
-            p.setBrush(white);
-            p.drawEllipse(e, 4.1, 4.3);
-            const QPointF ic = e + look + QPointF(0, 0.3);
-            QRadialGradient irg(ic + QPointF(0, 1.2), 3.4);
-            irg.setColorAt(0, QColor("#b06a3b"));
-            irg.setColorAt(1, QColor("#4a2512"));
-            p.setBrush(irg);
-            p.drawEllipse(ic, 3.0, 3.2);
-            p.setBrush(ink);
-            p.drawEllipse(ic + QPointF(0, 0.2), 1.6, 1.8);
-            p.setBrush(Qt::white);
-            p.drawEllipse(ic + QPointF(-1.0, -1.1), 1.15, 1.0);
-            p.drawEllipse(ic + QPointF(1.0, 1.3), 0.5, 0.5);
-            // Párpado superior
-            p.setPen(QPen(QColor(60, 30, 15, 150), 0.6));
-            p.setBrush(Qt::NoBrush);
-            p.drawArc(QRectF(e.x() - 4.1, e.y() - 4.3, 8.2, 8.6), 25 * 16, 130 * 16);
-            p.setPen(Qt::NoPen);
-        }
-    }
-
-    // Nariz brillante
-    QPainterPath nose;
-    nose.moveTo(-3.1, 2.6);
-    nose.cubicTo(-3.1, 1.1, 3.1, 1.1, 3.1, 2.6);
-    nose.cubicTo(3.1, 4.5, 1, 5.5, 0, 5.5);
-    nose.cubicTo(-1, 5.5, -3.1, 4.5, -3.1, 2.6);
-    QLinearGradient ng(0, 1.2, 0, 5.5);
-    ng.setColorAt(0, QColor("#4a3428"));
-    ng.setColorAt(1, ink);
-    p.setBrush(ng);
-    p.drawPath(nose);
-    p.setBrush(QColor(255, 255, 255, 180));
-    p.drawEllipse(QPointF(-1.0, 2.4), 1.0, 0.55);
-
-    // Boca abierta y sonriente con lengua
-    QPainterPath mouth;
-    mouth.moveTo(-3.6, 7);
-    mouth.quadTo(0, 6.1, 3.6, 7);
-    mouth.cubicTo(3.2, 10.8, -3.2, 10.8, -3.6, 7);
-    p.setBrush(QColor("#7a1f1f"));
-    p.drawPath(mouth);
-    p.save();
-    p.setClipPath(mouth);
-    p.setBrush(QColor("#ff6f6f"));
-    p.drawEllipse(QPointF(0.4, 10.2), 2.7, 2.2);
-    p.setBrush(Qt::white);
-    p.drawRoundedRect(QRectF(-1.6, 6.2, 3.2, 1.3), 0.5, 0.5);   // dientecitos
-    p.restore();
-    p.setPen(QPen(ink, 0.7, Qt::SolidLine, Qt::RoundCap));
-    p.drawLine(QPointF(0, 5.3), QPointF(0, 6.6));
-    p.setPen(Qt::NoPen);
-
-    // Gorro de Santa, ladeado entre las orejas, con borde de peluche
-    p.save();
-    p.translate(0, -13.8);
-    p.rotate(-8 + std::sin(t * 1.7 + 0.6) * 1.5);
-    QPainterPath hat;
-    hat.moveTo(-10, 0);
-    hat.cubicTo(-7, -13, 6, -19.5, 17.5, -12);
-    hat.cubicTo(11, -10, 9, -5, 10.5, 0);
-    hat.closeSubpath();
-    QLinearGradient rg(-10, -16, 10, 0);
-    rg.setColorAt(0, QColor("#f2635f"));
-    rg.setColorAt(1, QColor("#b71c1c"));
-    p.setBrush(rg);
-    p.setPen(QPen(QColor(120, 15, 15, 140), 0.5));
-    p.drawPath(hat);
-    p.setPen(Qt::NoPen);
-    p.setBrush(QColor(255, 255, 255, 60));
-    QPainterPath fold;
-    fold.moveTo(-5, -4);
-    fold.quadTo(-2, -12, 6, -14.5);
-    fold.quadTo(-1, -10, -2.5, -3);
-    fold.closeSubpath();
-    p.drawPath(fold);
-    QPainterPath brim;
-    brim.setFillRule(Qt::WindingFill);
-    brim.addRoundedRect(QRectF(-12.2, -2.7, 24.4, 5.4), 2.7, 2.7);
-    for (int i = 0; i < 9; ++i) {
-        brim.addEllipse(QPointF(-10.4 + i * 2.6, -2.3), 1.6, 1.4);
-        brim.addEllipse(QPointF(-9.1 + i * 2.6, 2.3), 1.6, 1.4);
-    }
-    QLinearGradient brg(0, -4, 0, 4);
-    brg.setColorAt(0, Qt::white);
-    brg.setColorAt(1, QColor("#dbe5ef"));
-    p.setBrush(brg);
-    p.drawPath(brim.simplified());
-    QRadialGradient pg(QPointF(16.8, -13), 3.6);
-    pg.setColorAt(0, Qt::white);
-    pg.setColorAt(1, QColor("#d3dee9"));
-    p.setBrush(pg);
-    p.drawEllipse(QPointF(17.8, -12), 3.3, 3.3);
-    p.restore();
+    p.translate(0, -45);
+    p.rotate(-12 + std::sin(t * 1.7) * 4);
+    p.scale(0.46, 0.46);
+    paintHead(p, t);
+    paintScarf(p, t);
     p.restore();
 
-    // El brazo derecho saluda por delante, junto a la cara
-    arm(8, -29, -30 + 18 * std::sin(t * 4.0));
+    // El brazo derecho saluda por delante
+    arm(8, -24, -40 + 20 * std::sin(t * 4.0));
 
     p.restore();
 }

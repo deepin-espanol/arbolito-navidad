@@ -111,5 +111,6 @@ La configuración se guarda en `~/.config/navidad/arbolito-navidad.conf`.
 **Wayland (Treeland)**: funciona con fondo transparente, nieve y fuegos en pantalla; lo que no
 se puede es recordar la posición, porque Treeland coloca la ventana en el centro.
 
-El logo se toma del tema de iconos del sistema (`bloom-classic/.../deepin-launcher.svg`) y el mapache
-del fondo `/usr/share/wallpapers/deepin/deepin_raccoon.jpg`; si faltan, se dibuja un logo de respaldo.
+El logo se toma del tema de iconos del sistema (`bloom-classic/.../deepin-launcher.svg`); si falta, se
+dibuja uno de respaldo. El mapache, con gorro de Santa y bufanda como el de Deepin en Español, se
+dibuja a mano, así que no depende de ningún archivo del sistema.
