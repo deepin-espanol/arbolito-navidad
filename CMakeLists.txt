@@ -59,6 +59,24 @@ qt_add_translations(arbolito-navidad
     RESOURCE_PREFIX "/translations"
 )
 
+# Pruebas (ctest). dh_auto_test las ejecuta al compilar el paquete; se pueden
+# omitir con DEB_BUILD_OPTIONS=nocheck o -DBUILD_TESTING=OFF.
+option(BUILD_TESTING "Compilar las pruebas" ON)
+if(BUILD_TESTING)
+    enable_testing()
+    find_package(Qt6 REQUIRED COMPONENTS Test)
+    foreach(test season settings)
+        add_executable(tst_${test} tests/tst_${test}.cpp)
+        target_include_directories(tst_${test} PRIVATE src)
+        target_link_libraries(tst_${test} PRIVATE Qt6::Core Qt6::Gui Qt6::Test)
+        add_test(NAME ${test} COMMAND tst_${test})
+    endforeach()
+    target_sources(tst_season PRIVATE src/season.cpp)
+    target_sources(tst_settings PRIVATE src/treesettings.cpp src/autostart.cpp)
+    # Las pruebas no deben tocar la configuración real del usuario
+    set_tests_properties(settings PROPERTIES ENVIRONMENT "XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-config")
+endif()
+
 install(TARGETS arbolito-navidad RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES arbolito-navidad.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES data/arbolito-navidad.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)

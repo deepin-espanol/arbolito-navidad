@@ -26,6 +26,8 @@ cmake --build build -j$(nproc)
 
 Instalar (opcional): `sudo cmake --install build`
 
+Pruebas: `ctest --test-dir build --output-on-failure` (también se ejecutan al crear el `.deb`).
+
 ## Uso
 
 | Acción | Resultado |
