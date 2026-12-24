@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QColor>
+#include <QDate>
+#include <QJsonObject>
 #include <QCoreApplication>
 #include <QMap>
 #include <QPoint>
@@ -69,6 +71,16 @@ struct TreeSettings
     QString message = QCoreApplication::translate("TreeSettings", "¡Feliz Navidad!");
     bool showCountdown = true;
 
+    bool seasonal = true;          // fuegos artificiales en Año Nuevo y decoración de Reyes
+    bool adventCalendar = false;   // en diciembre aparece una bola nueva cada día
+    bool music = false;            // caja de música con villancicos
+    int musicVolume = 40;          // 0..100
+    int melody = 0;                // 0 = todas seguidas; 1.. = una sola (MusicBox::melodyNames)
+
+    QDate packedUntil;             // guardado hasta esta fecha (no sale al iniciar la sesión)
+    int packPromptYear = 0;        // año en que ya se ofreció guardarlo
+    QDate lastHoliday;             // último día de fiestas (dic. – 6 ene.) en que estuvo abierto
+
     int scale = 100;          // % 50..250
     int opacity = 100;        // % 20..100
     bool alwaysOnTop = true;
@@ -93,6 +105,12 @@ struct TreeSettings
 
     void load();
     void save() const;
+
+    // Decoración del modelo actual en JSON, para compartirla (la imagen propia
+    // de las bolas va dentro del archivo).
+    QJsonObject exportDecoration() const;
+    // Aplica una decoración exportada; si no es válida devuelve false y el motivo.
+    bool importDecoration(const QJsonObject &json, QString *error = nullptr);
 
 private:
     void applyModelPreset();

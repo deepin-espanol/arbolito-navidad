@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Ficha de la app para las tiendas (AppStream). El CI agrega cada versión a <releases>. -->
+<component type="desktop-application">
+  <id>org.deepinenespanol.arbolito-navidad</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <name>Arbolito de Navidad</name>
+  <name xml:lang="en">Christmas Tree</name>
+  <name xml:lang="zh_CN">圣诞树</name>
+  <name xml:lang="pt">Arvorezinha de Natal</name>
+  <name xml:lang="it">Alberello di Natale</name>
+  <name xml:lang="fr">Petit sapin de Noël</name>
+
+  <summary>Arbolito de Navidad flotante y personalizable</summary>
+  <summary xml:lang="en">Floating and customizable Christmas tree</summary>
+  <summary xml:lang="zh_CN">漂浮在桌面上、可自定义的圣诞树</summary>
+  <summary xml:lang="pt">Arvorezinha de Natal flutuante e personalizável</summary>
+  <summary xml:lang="it">Alberello di Natale fluttuante e personalizzabile</summary>
+  <summary xml:lang="fr">Petit sapin de Noël flottant et personnalisable</summary>
+
+  <developer id="org.deepinenespanol">
+    <name>Deepin en Español</name>
+  </developer>
+
+  <description>
+    <p>
+      Un arbolito de Navidad animado y transparente que flota sobre el escritorio.
+      Elige entre siete modelos y decóralo a tu gusto: cada modelo guarda su propia decoración.
+    </p>
+    <p xml:lang="en">
+      An animated, transparent Christmas tree that floats on your desktop.
+      Pick one of seven models and decorate it your way: each model keeps its own decoration.
+    </p>
+    <ul>
+      <li>Siete modelos: clásico, abeto alto, espiral de luces, nevado, pixel art, Deepin y realista</li>
+      <li xml:lang="en">Seven models: classic, tall fir, spiral of lights, snowy, pixel art, Deepin and realistic</li>
+      <li>Luces que parpadean, guirnaldas y bolas con el logo y el mapache de Deepin o con tu propia foto</li>
+      <li xml:lang="en">Blinking lights, garlands and ornaments with the Deepin logo and raccoon, or your own photo</li>
+      <li>Nieve en el arbolito o en toda la pantalla</li>
+      <li xml:lang="en">Snow on the tree or across the whole screen</li>
+      <li>Regalos que se abren con un clic y un árbol que se sacude al moverlo</li>
+      <li xml:lang="en">Presents that open with a click and a tree that shakes when you move it</li>
+      <li>Fuegos artificiales en Año Nuevo, la estrella de Belén y las coronas de los Reyes Magos</li>
+      <li xml:lang="en">Fireworks on New Year's Day, the Star of Bethlehem and the Three Kings' crowns</li>
+      <li>Calendario de adviento, caja de música con villancicos y cuenta regresiva</li>
+      <li xml:lang="en">Advent calendar, music box with carols and a countdown</li>
+      <li>Postales para compartir y decoraciones que se exportan e importan</li>
+      <li xml:lang="en">Shareable postcards and decorations you can export and import</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">arbolito-navidad.desktop</launchable>
+  <provides>
+    <binary>arbolito-navidad</binary>
+  </provides>
+
+  <url type="homepage">https://github.com/deepin-espanol/arbolito-navidad</url>
+  <url type="bugtracker">https://github.com/deepin-espanol/arbolito-navidad/issues</url>
+  <url type="vcs-browser">https://github.com/deepin-espanol/arbolito-navidad</url>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>Siete modelos de árbol</caption>
+      <caption xml:lang="en">Seven tree models</caption>
+      <image>https://raw.githubusercontent.com/deepin-espanol/arbolito-navidad/main/docs/capturas/modelos.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Año Nuevo y Día de Reyes</caption>
+      <caption xml:lang="en">New Year and Three Kings' Day</caption>
+      <image>https://raw.githubusercontent.com/deepin-espanol/arbolito-navidad/main/docs/capturas/fiestas.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Personalización</caption>
+      <caption xml:lang="en">Customization</caption>
+      <image>https://raw.githubusercontent.com/deepin-espanol/arbolito-navidad/main/docs/capturas/ajustes.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Postal para compartir</caption>
+      <caption xml:lang="en">Shareable postcard</caption>
+      <image>https://raw.githubusercontent.com/deepin-espanol/arbolito-navidad/main/docs/capturas/postal.png</image>
+    </screenshot>
+  </screenshots>
+
+  <categories>
+    <category>Utility</category>
+  </categories>
+  <keywords>
+    <keyword>navidad</keyword>
+    <keyword>christmas</keyword>
+    <keyword>árbol</keyword>
+    <keyword>tree</keyword>
+    <keyword>nieve</keyword>
+    <keyword>snow</keyword>
+    <keyword>deepin</keyword>
+  </keywords>
+
+  <content_rating type="oars-1.1"/>
+
+  <releases>
+    <release version="2026.12.24" date="2026-12-24"/>
+    <release version="2026.12.13" date="2026-12-13"/>
+    <release version="2026.12.12" date="2026-12-12"/>
+  </releases>
+</component>

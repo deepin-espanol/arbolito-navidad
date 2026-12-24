@@ -2,7 +2,9 @@
 #include "season.h"
 
 #include <QApplication>
+#include <QCryptographicHash>
 #include <QDate>
+#include <QDir>
 #include <QFileInfo>
 #include <QIcon>
 #include <QImageReader>
@@ -13,6 +15,7 @@
 #include <QPainterPath>
 #include <QRandomGenerator>
 #include <QScreen>
+#include <QStandardPaths>
 #include <QWindow>
 #include <QtMath>
 
@@ -115,9 +118,21 @@ QColor withAlpha(QColor c, double a)
     return c;
 }
 
-QString countdownText()
+// Regalos al pie del árbol (coordenadas de la escena)
+const QRectF kGiftBoxes[] = { QRectF(50, kGroundY - 18, 26, 18), QRectF(76, kGroundY - 30, 40, 30),
+                              QRectF(164, kGroundY - 34, 42, 34), QRectF(208, kGroundY - 20, 28, 20) };
+constexpr int kGiftCount = int(std::size(kGiftBoxes));
+
+QRectF giftLid(const QRectF &r)
 {
-    return Season::countdownText(QDate::currentDate());
+    return QRectF(r.left() - 2, r.top(), r.width() + 4, qMax(5.0, r.height() * 0.24));
+}
+
+constexpr double kGiftAnim = 2.6;   // segundos que dura la sorpresa de un regalo
+
+double rnd(double a, double b)
+{
+    return a + (b - a) * QRandomGenerator::global()->generateDouble();
 }
 
 void drawOutlinedText(QPainter &p, const QString &text, const QFont &font, const QPointF &center,
@@ -170,6 +185,37 @@ QPointF randomPointInTree(QRandomGenerator &rng, const QVector<Tier> &tiers)
     return QPointF(x, y);
 }
 
+// Caché en disco de imágenes que cuesta generar (abeto realista, cara del mapache):
+// así el arbolito arranca rápido. El nombre lleva lo que las define.
+QString cacheFile(const QString &name)
+{
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    if (dir.isEmpty() || !QDir().mkpath(dir))
+        return {};
+    return dir + QLatin1Char('/') + name;
+}
+
+QImage loadCached(const QString &path, const QSize &expected)
+{
+    if (path.isEmpty() || !QFileInfo::exists(path))
+        return {};
+    QImage img(path);
+    if (img.size() != expected)
+        return {};
+    return img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+}
+
+// Guarda la imagen y deja solo las `keep` más recientes con el mismo prefijo.
+void storeCached(const QString &path, const QImage &img, const QString &prefix, int keep)
+{
+    if (path.isEmpty() || !img.save(path, "PNG"))
+        return;
+    QDir dir = QFileInfo(path).dir();
+    const QFileInfoList old = dir.entryInfoList({ prefix + QStringLiteral("*.png") }, QDir::Files, QDir::Time);
+    for (int i = keep; i < old.size(); ++i)
+        QFile::remove(old[i].absoluteFilePath());
+}
+
 // Recorta la imagen al cuadrado central y la deja de un tamaño cómodo.
 QImage squareCrop(const QImage &src, int size)
 {
@@ -193,6 +239,10 @@ void TreeScene::setSettings(const TreeSettings &s)
     m_initialized = true;
     m_s = s;
     ++m_stamp;
+    if (!m_now.isValid())
+        m_now = Season::now();
+    m_fireworks.setArea(QRectF(0, 0, kWidth, 300));
+    m_giftFireworks.setArea(QRectF(0, 0, kWidth, 300));
     const bool shapeChanged = old.treeModel != s.treeModel;
     if (first || shapeChanged || old.lightCount != s.lightCount)
         regenerateLights();
@@ -331,7 +381,16 @@ const QImage &TreeScene::raccoonFace()
     tried = true;
 
     // El mapache, mascota de Deepin, viene en uno de los fondos de pantalla del sistema.
-    QImageReader reader(QStringLiteral("/usr/share/wallpapers/deepin/deepin_raccoon.jpg"));
+    // Decodificar ese JPEG grande tarda: la cara recortada se guarda en caché.
+    const QString wallpaper = QStringLiteral("/usr/share/wallpapers/deepin/deepin_raccoon.jpg");
+    const QFileInfo wi(wallpaper);
+    const QString cached = wi.exists()
+            ? cacheFile(QStringLiteral("mapache-v1-%1-%2.png").arg(wi.size()).arg(wi.lastModified().toSecsSinceEpoch()))
+            : QString();
+    img = loadCached(cached, QSize(160, 160));
+    if (!img.isNull())
+        return img;
+    QImageReader reader(wallpaper);
     const QSize full = reader.size();
     if (full.isValid()) {
         // Zona de la cara (proporcional, para no depender de la resolución exacta).
@@ -340,6 +399,8 @@ const QImage &TreeScene::raccoonFace()
         reader.setClipRect(face);
         reader.setScaledSize(QSize(160, 160));
         img = reader.read().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        if (!img.isNull())
+            storeCached(cached, img, QStringLiteral("mapache-"), 1);
     }
     if (img.isNull())
         img = deepinLogo();   // si no está el fondo, usar el logo
@@ -410,7 +471,141 @@ void TreeScene::update(double t, double dt)
                                   [](const Spark &s) { return s.life <= 0; }),
                    m_sparks.end());
 
+    for (Spark &s : m_sparks)
+        if (s.snow)
+            s.vel.rx() *= std::exp(-dt * 1.5);   // la nieve frena en el aire
+    for (Confetti &c : m_confetti) {
+        c.vel *= std::exp(-dt * 1.8);
+        c.vel.ry() += 90 * dt;
+        c.pos += c.vel * dt;
+        c.angle += c.spin * dt;
+        c.life -= dt;
+    }
+    m_confetti.erase(std::remove_if(m_confetti.begin(), m_confetti.end(),
+                                    [](const Confetti &c) { return c.life <= 0; }),
+                     m_confetti.end());
+
     m_wiggle *= std::exp(-dt * 2.8);
+
+    // La fecha se mira una vez por segundo (cuenta regresiva, Reyes, adviento…)
+    if (t - m_nowAt >= 1.0 || t < m_nowAt) {
+        m_now = Season::now();
+        m_nowAt = t;
+    }
+    // El 1 de enero (y en el último minuto del año) hay fuegos detrás del árbol
+    if (m_s.seasonal && !m_iconMode && Season::isNewYear(m_now) && t >= m_nextRocket) {
+        m_fireworks.launch();
+        m_nextRocket = t + rnd(1.2, 3.2);
+    }
+    m_fireworks.update(dt);
+    m_giftFireworks.update(dt);
+
+    if (m_openGift >= 0) {
+        const double before = m_giftT;
+        m_giftT += dt;
+        if (before < 0.15 && m_giftT >= 0.15) {   // la sorpresa sale cuando se levanta la tapa
+            const QRectF box = kGiftBoxes[m_openGift];
+            const QPointF top(box.center().x(), box.top());
+            if (m_surprise == SorpresaConfeti) {
+                static const QColor colors[] = { QColor("#ff5252"), QColor("#ffd740"), QColor("#69f0ae"),
+                                                 QColor("#40c4ff"), QColor("#e040fb"), QColor("#ffffff") };
+                for (int i = 0; i < 70; ++i) {
+                    Confetti c;
+                    c.pos = top;
+                    const double ang = qDegreesToRadians(rnd(-150, -30));
+                    const double sp = rnd(120, 300);
+                    c.vel = QPointF(std::cos(ang) * sp, std::sin(ang) * sp);
+                    c.angle = rnd(0, 360);
+                    c.spin = rnd(-540, 540);
+                    c.life = rnd(1.6, 2.4);
+                    c.color = colors[i % int(std::size(colors))];
+                    m_confetti << c;
+                }
+            } else if (m_surprise == SorpresaFuegos) {
+                m_giftFireworks.burstAt(QPointF(top.x(), top.y() - 80), 0.8);
+                m_giftFireworks.burstAt(QPointF(top.x() + rnd(-30, 30), top.y() - 130), 0.65);
+            }
+        }
+        if (m_giftT >= kGiftAnim)
+            m_openGift = -1;
+    }
+}
+
+bool TreeScene::openGiftAt(const QPointF &pos)
+{
+    if (!m_s.showGifts)
+        return false;
+    for (int i = kGiftCount - 1; i >= 0; --i) {
+        const QRectF hit = kGiftBoxes[i].adjusted(-3, -6, 3, 0);
+        if (!hit.contains(pos))
+            continue;
+        if (m_openGift >= 0)
+            return true;   // ya hay uno abierto: esperar a que termine
+        m_openGift = i;
+        m_giftT = 0;
+        // Una sorpresa distinta de la anterior
+        do {
+            m_surprise = QRandomGenerator::global()->bounded(int(SurpriseCount));
+        } while (m_surprise == m_lastSurprise);
+        m_lastSurprise = m_surprise;
+        if (m_surprise == SorpresaMensaje) {
+            static const char *const greetings[] = {
+                QT_TRANSLATE_NOOP("TreeScene", "¡Felices fiestas!"),
+                QT_TRANSLATE_NOOP("TreeScene", "¡Próspero Año Nuevo!"),
+                QT_TRANSLATE_NOOP("TreeScene", "¡Paz y amor!"),
+                QT_TRANSLATE_NOOP("TreeScene", "¡Eres genial!"),
+                QT_TRANSLATE_NOOP("TreeScene", "¡Un abrazo!"),
+                QT_TRANSLATE_NOOP("TreeScene", "¡Ho, ho, ho!"),
+                QT_TRANSLATE_NOOP("TreeScene", "¡Gracias por usar Deepin!"),
+            };
+            m_greeting = QCoreApplication::translate(
+                    "TreeScene", greetings[QRandomGenerator::global()->bounded(int(std::size(greetings)))]);
+        }
+        m_wiggle = qMax(m_wiggle, 1.5);
+        return true;
+    }
+    return false;
+}
+
+void TreeScene::shake(double dx, double dy)
+{
+    const double speed = std::hypot(dx, dy);
+    if (speed < 2)
+        return;
+    // Se inclina hacia el lado contrario al movimiento y se balancea
+    m_wiggle = qBound(-6.0, m_wiggle - dx * 0.12, 6.0);
+    // Si hay nieve en las ramas (o nevando), se cae un poco
+    if (!(m_s.branchSnow || m_s.treeSnow() || m_s.groundSnow))
+        return;
+    const int n = qMin(6, int(speed / 6) + 1);
+    QRandomGenerator *rng = QRandomGenerator::global();
+    for (int i = 0; i < n; ++i) {
+        Spark s;
+        s.pos = randomPointInTree(*rng, tiersFor(m_s.treeModel));
+        s.vel = QPointF(-dx * rnd(2, 5) + rnd(-15, 15), rnd(-20, 10));
+        s.life = rnd(0.9, 1.4);
+        s.color = Qt::white;
+        s.snow = true;
+        m_sparks << s;
+    }
+}
+
+void TreeScene::celebrate()
+{
+    for (int i = 0; i < 3; ++i)
+        m_fireworks.launch();
+}
+
+bool TreeScene::kingsDecor() const
+{
+    return m_s.seasonal && Season::isKingsSeason(m_now.date());
+}
+
+int TreeScene::visibleOrnaments() const
+{
+    if (!m_s.adventCalendar)
+        return m_ornaments.size();
+    return Season::adventOrnaments(m_now.date(), m_ornaments.size());
 }
 
 void TreeScene::burst(const QPointF &pos)
@@ -449,8 +644,10 @@ void TreeScene::paint(QPainter &p, double t) const
 {
     p.setRenderHint(QPainter::Antialiasing);
 
-    if (!m_iconMode)
+    if (!m_iconMode) {
         paintSnow(p, false);
+        m_fireworks.paint(p);   // detrás del árbol
+    }
 
     p.save();
     const double angle = m_wiggle * std::sin(t * 16.0);
@@ -467,6 +664,8 @@ void TreeScene::paint(QPainter &p, double t) const
         paintTexts(p);
         paintSnow(p, true);
         paintSparks(p);
+        paintOpenGift(p);
+        m_giftFireworks.paint(p);
     }
 }
 
@@ -516,20 +715,32 @@ void TreeScene::paintTreeLayer(QPainter &p, double t) const
     } else {
         if (m_s.showGarland)
             paintGarland(p, t);          // las cuentas brillan: en vivo
-        if (m_s.showOrnaments)
-            drawLayer(p, LayerOrnaments, QString(), [&](QPainter &p) { paintOrnaments(p); });
+        if (m_s.showOrnaments) {
+            drawLayer(p, LayerOrnaments, QString::number(visibleOrnaments()),
+                      [&](QPainter &p) { paintOrnaments(p); });
+            paintAdventGlint(p, t);
+        }
         paintLights(p, t);
     }
-    if (m_s.groundSnow || m_s.showGifts) {
-        drawLayer(p, LayerFront, QString(), [&](QPainter &p) {
+    const bool kings = kingsDecor();
+    if (m_s.groundSnow || m_s.showGifts || kings) {
+        // La tapa del regalo abierto se dibuja aparte (vuela)
+        const int open = m_iconMode ? -1 : m_openGift;
+        drawLayer(p, LayerFront, QStringLiteral("%1|%2").arg(open).arg(kings), [&](QPainter &p) {
             if (m_s.groundSnow)
                 paintGroundSnow(p);
             if (m_s.showGifts)
-                paintGifts(p);
+                for (int i = 0; i < kGiftCount; ++i)
+                    drawGift(p, i, true, i != open);
+            if (kings)
+                paintCrowns(p);
         });
     }
-    if (m_s.showStar)
+    if (m_s.showStar) {
+        if (kings && m_s.topper == TreeSettings::PuntaEstrella)
+            paintBethlehemTail(p, t);
         paintStar(p, t);
+    }
     if (m_s.showRaccoon && !m_iconMode)
         paintRaccoon(p, t);
 }
@@ -559,6 +770,29 @@ const QImage &TreeScene::glowSprite(const QColor &c, double scale) const
         q.drawEllipse(QPointF(0, 0), gr, gr);
         q.end();
         it = m_glowSprites.insert(c.rgba(), img);
+    }
+    return *it;
+}
+
+const QImage &TreeScene::beadSprite(const QColor &c, double radius, double scale) const
+{
+    const QString key = QStringLiteral("%1|%2|%3").arg(c.rgba()).arg(radius).arg(scale);
+    auto it = m_beadSprites.find(key);
+    if (it == m_beadSprites.end()) {
+        if (m_beadSprites.size() > 8)
+            m_beadSprites.clear();
+        const int side = qCeil(2 * (radius + 0.5) * scale) + 2;
+        QImage img(side, side, QImage::Format_ARGB32_Premultiplied);
+        img.fill(Qt::transparent);
+        QPainter q(&img);
+        q.setRenderHint(QPainter::Antialiasing);
+        q.translate(side / 2.0, side / 2.0);
+        q.scale(scale, scale);
+        q.setPen(Qt::NoPen);
+        q.setBrush(c);
+        q.drawEllipse(QPointF(0, 0), radius, radius);
+        q.end();
+        it = m_beadSprites.insert(key, img);
     }
     return *it;
 }
@@ -649,38 +883,89 @@ void TreeScene::paintSpiral(QPainter &p, double t) const
     p.drawRoundedRect(QRectF(CX - 10, kSpiralBottom + 6, 20, kGroundY - kSpiralBottom - 6), 3, 3);
 
     constexpr int steps = 420;
+    const bool useSprites = !m_iconMode && !m_pixelPass;
+    const double spriteScale = useSprites
+            ? std::hypot(p.transform().m11(), p.transform().m12())
+                    * (p.device() ? p.device()->devicePixelRatioF() : 1.0)
+            : 1.0;
+
+    // Puntos de la cinta, calculados una vez por fotograma
+    QPointF pts[steps + 1];
+    double depth[steps + 1];
+    for (int k = 0; k <= steps; ++k)
+        pts[k] = spiralPoint(double(k) / steps, tt, 0, &depth[k]);
+
     for (int pass = 0; pass < 2; ++pass) {
         const bool front = pass == 1;
-        // Cinta principal
+        // Cinta principal: los tramos seguidos con el mismo tono y grosor se dibujan
+        // de una sola vez (antes era una línea por tramo: 840 por fotograma)
+        p.setBrush(Qt::NoBrush);
+        QPainterPath run;
+        int runKey = -1;
+        double runW = 0;
+        QColor runColor;
+        auto flush = [&] {
+            if (runKey >= 0 && !run.isEmpty()) {
+                p.setPen(QPen(runColor, runW, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                p.drawPath(run);
+            }
+            run = QPainterPath();
+            runKey = -1;
+        };
         for (int k = 0; k < steps; ++k) {
-            double d0, d1;
-            const QPointF a = spiralPoint(double(k) / steps, tt, 0, &d0);
-            const QPointF b = spiralPoint(double(k + 1) / steps, tt, 0, &d1);
-            if ((d0 >= 0) != front)
+            const double d0 = depth[k];
+            if ((d0 >= 0) != front) {
+                flush();
                 continue;
+            }
             const double z = (d0 + 1) / 2;
-            const double w = (2.0 + 3.2 * z) * (1.0 - 0.45 * double(k) / steps);
-            QColor c = mix(base.darker(230), base.lighter(150), z);
-            if (!front)
-                c.setAlphaF(0.6f);
-            p.setPen(QPen(c, w, Qt::SolidLine, Qt::RoundCap));
-            p.drawLine(a, b);
+            const int zq = qBound(0, int(z * 10 + 0.5), 10);                // 11 tonos
+            const double w = (2.0 + 3.2 * zq / 10.0) * (1.0 - 0.45 * double(k) / steps);
+            const int wq = int(w * 4 + 0.5);                                 // grosor de 0,25 en 0,25
+            const int key = zq * 1000 + wq;
+            if (key != runKey) {
+                flush();
+                runKey = key;
+                runW = wq / 4.0;
+                runColor = mix(base.darker(230), base.lighter(150), zq / 10.0);
+                if (!front)
+                    runColor.setAlphaF(0.6f);
+                run.moveTo(pts[k]);
+            }
+            run.lineTo(pts[k + 1]);
         }
+        flush();
+
         // Guirnalda dorada en la cara opuesta
         if (m_s.showGarland) {
-            p.setPen(Qt::NoPen);
-            for (int k = 0; k < 160; ++k) {
-                double d;
-                const QPointF pt = spiralPoint(k / 160.0, tt, M_PI, &d);
-                if ((d >= 0) != front)
-                    continue;
+            const double br = front ? 1.8 : 1.2;
+            if (useSprites) {
+                // La cuenta ya dibujada, copiada 160 veces: mucho más barato que 160 círculos
+                const QImage &bead = beadSprite(withAlpha(m_s.garlandColor, front ? 0.95 : 0.45), br, spriteScale);
+                const double half = bead.width() / spriteScale / 2;
+                for (int k = 0; k < 160; ++k) {
+                    double d;
+                    const QPointF pt = spiralPoint(k / 160.0, tt, M_PI, &d);
+                    if ((d >= 0) == front)
+                        p.drawImage(QRectF(pt.x() - half, pt.y() - half, 2 * half, 2 * half), bead);
+                }
+            } else {
+                QPainterPath beads;
+                for (int k = 0; k < 160; ++k) {
+                    double d;
+                    const QPointF pt = spiralPoint(k / 160.0, tt, M_PI, &d);
+                    if ((d >= 0) == front)
+                        beads.addEllipse(pt, br, br);
+                }
+                p.setPen(Qt::NoPen);
                 p.setBrush(withAlpha(m_s.garlandColor, front ? 0.95 : 0.45));
-                p.drawEllipse(pt, front ? 1.8 : 1.2, front ? 1.8 : 1.2);
+                p.drawPath(beads);
             }
         }
         // Bolas colgando de la cinta
         if (m_s.showOrnaments) {
-            for (int i = 0; i < m_ornaments.size(); ++i) {
+            const int visible = visibleOrnaments();
+            for (int i = 0; i < visible; ++i) {
                 double d;
                 const double u = 0.04 + 0.9 * (i + 0.5) / m_ornaments.size();
                 const QPointF pt = spiralPoint(u, tt, 0.4, &d);
@@ -709,11 +994,20 @@ void TreeScene::paintSpiral(QPainter &p, double t) const
             if (!front)
                 b *= 0.45;
             if (b > 0.05) {
-                QRadialGradient g(pt, 10);
-                g.setColorAt(0, withAlpha(c, 0.75 * b));
-                g.setColorAt(1, withAlpha(c, 0));
-                p.setBrush(g);
-                p.drawEllipse(pt, 10, 10);
+                if (useSprites) {
+                    // El mismo halo ya dibujado que usan los otros modelos (radio 11 ≈ 10)
+                    const QImage &spr = glowSprite(c, spriteScale);
+                    const double half = spr.width() / spriteScale / 2 * (10.0 / 11.0);
+                    p.setOpacity(b);
+                    p.drawImage(QRectF(pt.x() - half, pt.y() - half, 2 * half, 2 * half), spr);
+                    p.setOpacity(1.0);
+                } else {
+                    QRadialGradient g(pt, 10);
+                    g.setColorAt(0, withAlpha(c, 0.75 * b));
+                    g.setColorAt(1, withAlpha(c, 0));
+                    p.setBrush(g);
+                    p.drawEllipse(pt, 10, 10);
+                }
             }
             p.setBrush(m_s.lightsOn || m_iconMode ? mix(c.darker(260), c.lighter(115), b) : c.darker(280));
             p.drawEllipse(pt, 2.4, 2.4);
@@ -733,6 +1027,18 @@ const QImage &TreeScene::realisticTree() const
     cacheKey = key;
 
     constexpr double k = 3.0;   // resolución extra para que se vea nítido al agrandarlo
+    // También en disco: generarlo tarda medio segundo y retrasaría el arranque.
+    // (Cambiar la versión "v1" si cambia el dibujo.)
+    const QString file = cacheFile(QStringLiteral("abeto-v1-%1.png").arg(QString::fromLatin1(
+            QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Md5).toHex().left(12))));
+    cache = loadCached(file, QSize(int(kWidth * k), int(kTreeBottom * k)));
+    if (!cache.isNull())
+        return cache;
+    struct Store {   // se guarda al terminar de dibujarlo
+        const QString &file;
+        ~Store() { storeCached(file, cache, QStringLiteral("abeto-"), 3); }
+    } store { file };
+
     cache = QImage(int(kWidth * k), int(kTreeBottom * k), QImage::Format_ARGB32_Premultiplied);
     cache.fill(Qt::transparent);
     QPainter p(&cache);
@@ -1491,7 +1797,8 @@ void TreeScene::drawOrnament(QPainter &p, const QPointF &c, double r, OrnamentKi
 void TreeScene::paintOrnaments(QPainter &p) const
 {
     const double sizeK = m_s.ornamentSize / 100.0;
-    for (int i = 0; i < m_ornaments.size(); ++i) {
+    const int n = visibleOrnaments();
+    for (int i = 0; i < n; ++i) {
         const Ornament &o = m_ornaments[i];
         const OrnamentKind kind = ornamentKind(i);
         // Las bolas con imagen son un poco más grandes para que se distinga el dibujo.
@@ -1595,14 +1902,27 @@ void TreeScene::paintStar(QPainter &p, double t) const
     }
 
     QPainterPath star;
-    for (int i = 0; i < 10; ++i) {
-        const double ang = qDegreesToRadians(-90.0 + i * 36.0);
-        const double rad = (i % 2) ? r : R;
-        const QPointF pt = c + QPointF(std::cos(ang) * rad, std::sin(ang) * rad);
-        if (i == 0)
-            star.moveTo(pt);
-        else
-            star.lineTo(pt);
+    if (kingsDecor()) {
+        // Estrella de Belén: cuatro rayos largos y cuatro cortos
+        for (int i = 0; i < 16; ++i) {
+            const double ang = qDegreesToRadians(-90.0 + i * 22.5);
+            const double rad = (i % 2) ? 6.0 : (i % 4 == 0 ? R + 6 : R * 0.62);
+            const QPointF pt = c + QPointF(std::cos(ang) * rad, std::sin(ang) * rad);
+            if (i == 0)
+                star.moveTo(pt);
+            else
+                star.lineTo(pt);
+        }
+    } else {
+        for (int i = 0; i < 10; ++i) {
+            const double ang = qDegreesToRadians(-90.0 + i * 36.0);
+            const double rad = (i % 2) ? r : R;
+            const QPointF pt = c + QPointF(std::cos(ang) * rad, std::sin(ang) * rad);
+            if (i == 0)
+                star.moveTo(pt);
+            else
+                star.lineTo(pt);
+        }
     }
     star.closeSubpath();
     QRadialGradient fill(c - QPointF(4, 6), R * 1.3);
@@ -1616,51 +1936,243 @@ void TreeScene::paintStar(QPainter &p, double t) const
 
 void TreeScene::paintGifts(QPainter &p) const
 {
-    auto gift = [&p](const QRectF &r, const QColor &box, const QColor &ribbon) {
+    for (int i = 0; i < kGiftCount; ++i)
+        drawGift(p, i, true, true);
+}
+
+// Un regalo: la caja (body) y la tapa con el lazo (lid), que pueden ir por separado.
+void TreeScene::drawGift(QPainter &p, int index, bool body, bool lid) const
+{
+    QColor box, ribbon;
+    if (m_s.giftsMulticolor) {
+        static const QColor boxes[] = { QColor("#1e88e5"), QColor("#d32f2f"), QColor("#fbc02d"), QColor("#8e24aa") };
+        static const QColor ribbons[] = { QColor("#ffffff"), QColor("#ffd54f"), QColor("#c62828"), QColor("#e0e0e0") };
+        box = boxes[index];
+        ribbon = ribbons[index];
+    } else {
+        // Un solo color con distintos tonos y cintas doradas / blancas
+        const QColor c = m_s.giftColor;
+        const QColor boxes[] = { c.lighter(125), c, c.darker(115), c.lighter(140) };
+        static const QColor ribbons[] = { QColor("#ffffff"), QColor("#ffd54f"), QColor("#fff3e0"), QColor("#ffd54f") };
+        box = boxes[index];
+        ribbon = ribbons[index];
+    }
+    const QRectF r = kGiftBoxes[index];
+    const QRectF lr = giftLid(r);
+    const double rw = qMax(3.0, r.width() * 0.14);
+
+    if (body) {
         QLinearGradient g(r.topLeft(), r.bottomRight());
         g.setColorAt(0, box.lighter(135));
         g.setColorAt(1, box.darker(140));
         p.setPen(QPen(box.darker(200), 0.8));
         p.setBrush(g);
         p.drawRoundedRect(r, 2, 2);
-        const QRectF lid(r.left() - 2, r.top(), r.width() + 4, qMax(5.0, r.height() * 0.24));
-        p.setBrush(box.lighter(112));
-        p.drawRoundedRect(lid, 2, 2);
-
-        const double rw = qMax(3.0, r.width() * 0.14);
+        if (!lid) {   // abierto: se ve el interior oscuro
+            p.setPen(Qt::NoPen);
+            p.setBrush(box.darker(260));
+            p.drawRoundedRect(QRectF(r.left() + 1.5, r.top() + 0.5, r.width() - 3, 3.5), 1, 1);
+        }
         p.setPen(Qt::NoPen);
         p.setBrush(ribbon);
         p.drawRect(QRectF(r.center().x() - rw / 2, r.top(), rw, r.height()));
-        p.drawRect(QRectF(lid.left(), lid.center().y() - rw / 2.5, lid.width(), rw / 1.25));
+    }
+    if (!lid)
+        return;
+    p.setPen(QPen(box.darker(200), 0.8));
+    p.setBrush(box.lighter(112));
+    p.drawRoundedRect(lr, 2, 2);
+    p.setPen(Qt::NoPen);
+    p.setBrush(ribbon);
+    p.drawRect(QRectF(r.center().x() - rw / 2, lr.top(), rw, lr.height()));
+    p.drawRect(QRectF(lr.left(), lr.center().y() - rw / 2.5, lr.width(), rw / 1.25));
 
-        const QPointF k(r.center().x(), r.top());
-        p.setPen(QPen(ribbon.darker(160), 0.8));
-        p.setBrush(ribbon.lighter(110));
+    const QPointF k(r.center().x(), r.top());
+    p.setPen(QPen(ribbon.darker(160), 0.8));
+    p.setBrush(ribbon.lighter(110));
+    p.save();
+    p.translate(k);
+    p.rotate(-25);
+    p.drawEllipse(QRectF(-rw * 2.2, -rw * 0.8, rw * 2.2, rw * 1.6));
+    p.rotate(50);
+    p.drawEllipse(QRectF(0, -rw * 0.8, rw * 2.2, rw * 1.6));
+    p.restore();
+    p.setBrush(ribbon.darker(115));
+    p.drawEllipse(k, rw * 0.55, rw * 0.55);
+}
+
+void TreeScene::paintOpenGift(QPainter &p) const
+{
+    // Confeti (sigue cayendo aunque el regalo ya se haya cerrado)
+    p.setPen(Qt::NoPen);
+    for (const Confetti &c : m_confetti) {
         p.save();
-        p.translate(k);
-        p.rotate(-25);
-        p.drawEllipse(QRectF(-rw * 2.2, -rw * 0.8, rw * 2.2, rw * 1.6));
-        p.rotate(50);
-        p.drawEllipse(QRectF(0, -rw * 0.8, rw * 2.2, rw * 1.6));
+        p.translate(c.pos);
+        p.rotate(c.angle);
+        p.setOpacity(qBound(0.0, c.life / 0.6, 1.0));
+        p.setBrush(c.color);
+        // Girando en 3D: el papelito se ve más ancho o más angosto
+        const double w = 4.2 * std::abs(std::cos(qDegreesToRadians(c.angle * 1.7)));
+        p.drawRect(QRectF(-w / 2, -1.4, qMax(0.8, w), 2.8));
         p.restore();
-        p.setBrush(ribbon.darker(115));
-        p.drawEllipse(k, rw * 0.55, rw * 0.55);
-    };
+    }
+    p.setOpacity(1.0);
+    if (m_openGift < 0)
+        return;
 
-    const QRectF boxes[] = { QRectF(50, kGroundY - 18, 26, 18), QRectF(76, kGroundY - 30, 40, 30),
-                             QRectF(164, kGroundY - 34, 42, 34), QRectF(208, kGroundY - 20, 28, 20) };
-    if (m_s.giftsMulticolor) {
-        gift(boxes[0], QColor("#1e88e5"), QColor("#ffffff"));
-        gift(boxes[1], QColor("#d32f2f"), QColor("#ffd54f"));
-        gift(boxes[2], QColor("#fbc02d"), QColor("#c62828"));
-        gift(boxes[3], QColor("#8e24aa"), QColor("#e0e0e0"));
-    } else {
-        // Un solo color con distintos tonos y cintas doradas / blancas
-        const QColor c = m_s.giftColor;
-        gift(boxes[0], c.lighter(125), QColor("#ffffff"));
-        gift(boxes[1], c, QColor("#ffd54f"));
-        gift(boxes[2], c.darker(115), QColor("#fff3e0"));
-        gift(boxes[3], c.lighter(140), QColor("#ffd54f"));
+    const QRectF box = kGiftBoxes[m_openGift];
+    const double t = m_giftT;
+
+    // La tapa salta, gira un poco y vuelve a caer en su sitio
+    const double up = qMax(0.0, 150.0 * t - 0.5 * 260.0 * t * t);   // en el suelo otra vez a los ~1,15 s
+    const double tilt = up > 0 ? 18.0 * std::sin(t * 9.0) * qMin(1.0, up / 20.0) : 0.0;
+
+    // Sorpresas que salen de la caja (antes de la tapa, para que la tapa quede delante)
+    const QPointF top(box.center().x(), box.top());
+    if (m_surprise == SorpresaMapache && t > 0.1) {
+        // El mapache se asoma, saluda y vuelve a meterse
+        const double k = t < 0.5 ? (t - 0.1) / 0.4 : t < 2.0 ? 1.0 : qMax(0.0, 1.0 - (t - 2.0) / 0.5);
+        const double ease = 1 - std::pow(1 - qBound(0.0, k, 1.0), 3);
+        const double r = 13;
+        const QPointF c(top.x(), top.y() + r + 2 - ease * (2 * r + 6) + 2 * std::sin(t * 10) * (k >= 1 ? 1 : 0));
+        p.save();
+        p.setClipRect(QRectF(0, 0, kWidth, box.top() + 1));
+        QPainterPath circle;
+        circle.addEllipse(c, r, r);
+        p.setClipPath(circle, Qt::IntersectClip);
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        p.fillPath(circle, Qt::white);
+        p.drawImage(QRectF(c.x() - r, c.y() - r, 2 * r, 2 * r), raccoonFace());
+        p.restore();
+        p.save();
+        p.setClipRect(QRectF(0, 0, kWidth, box.top() + 1));
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(QColor("#e0b84f"), 1.4));
+        p.drawEllipse(c, r, r);
+        p.restore();
+    }
+
+    p.save();
+    const QRectF lid = giftLid(box);
+    p.translate(box.center().x(), lid.center().y() - up);
+    p.rotate(tilt);
+    p.translate(-box.center().x(), -lid.center().y());
+    drawGift(p, m_openGift, false, true);
+    p.restore();
+
+    if (m_surprise == SorpresaMensaje && t > 0.15) {
+        const double k = (t - 0.15) / (kGiftAnim - 0.15);
+        const double alpha = k < 0.15 ? k / 0.15 : k > 0.75 ? qMax(0.0, (1 - k) / 0.25) : 1.0;
+        QFont f = QApplication::font();
+        f.setPixelSize(15);
+        f.setBold(true);
+        p.save();
+        p.setOpacity(alpha);
+        const double x = qBound(70.0, top.x(), kWidth - 70.0);
+        drawOutlinedText(p, m_greeting, f, QPointF(x, top.y() - 26 - 40 * k), kWidth - 20,
+                         QColor("#ffd54f"), QColor(60, 20, 0, 200), 3.0);
+        p.restore();
+    }
+}
+
+// Calendario de adviento: la bola de hoy brilla un poco
+void TreeScene::paintAdventGlint(QPainter &p, double t) const
+{
+    if (!m_s.adventCalendar || m_iconMode || m_pixelPass || m_s.treeModel == TreeSettings::ModeloEspiral)
+        return;
+    const int day = Season::adventDay(m_now.date());
+    const int n = visibleOrnaments();
+    if (day < 1 || day > 24 || n <= 0)
+        return;
+    // La nueva de hoy es la última que apareció
+    const Ornament &o = m_ornaments[n - 1];
+    const double r = o.radius * m_s.ornamentSize / 100.0 * (ornamentKind(n - 1) == Clasica ? 1.0 : 1.45);
+    const double pulse = 0.5 + 0.5 * std::sin(t * 3.0);
+    const QPointF c = o.pos + QPointF(r * 0.55, -r * 0.6);
+    const double L = 3.5 + 3.5 * pulse;
+    p.save();
+    p.setPen(QPen(QColor(255, 255, 255, int(150 + 100 * pulse)), 1.1, Qt::SolidLine, Qt::RoundCap));
+    p.drawLine(c - QPointF(L, 0), c + QPointF(L, 0));
+    p.drawLine(c - QPointF(0, L), c + QPointF(0, L));
+    p.setPen(QPen(QColor(255, 255, 255, int(90 * pulse)), 0.9, Qt::SolidLine, Qt::RoundCap));
+    p.drawLine(c - QPointF(L, L) * 0.5, c + QPointF(L, L) * 0.5);
+    p.drawLine(c - QPointF(L, -L) * 0.5, c + QPointF(L, -L) * 0.5);
+    p.restore();
+}
+
+// Las tres coronas de los Reyes Magos al pie del árbol
+void TreeScene::paintCrowns(QPainter &p) const
+{
+    auto crown = [&p](const QPointF &base, double w, const QColor &metal, const QColor &gem) {
+        const double h = w * 0.72;
+        QPainterPath c;
+        c.moveTo(base.x() - w / 2, base.y());
+        c.lineTo(base.x() - w / 2, base.y() - h * 0.55);
+        // Cinco puntas
+        const int n = 5;
+        for (int i = 0; i < n; ++i) {
+            const double x0 = base.x() - w / 2 + w * i / n;
+            const double tip = (i % 2 == 0) ? h : h * 0.78;
+            c.lineTo(x0 + w / (2.0 * n), base.y() - tip);
+            c.lineTo(x0 + w / n, base.y() - h * 0.55);
+        }
+        c.lineTo(base.x() + w / 2, base.y());
+        c.closeSubpath();
+        QLinearGradient g(base.x() - w / 2, 0, base.x() + w / 2, 0);
+        g.setColorAt(0, metal.darker(150));
+        g.setColorAt(0.4, metal.lighter(140));
+        g.setColorAt(1, metal.darker(170));
+        p.setPen(QPen(metal.darker(220), 0.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(g);
+        p.drawPath(c);
+        // Banda con piedras
+        const QRectF band(base.x() - w / 2, base.y() - h * 0.3, w, h * 0.22);
+        p.setBrush(metal.darker(125));
+        p.drawRect(band);
+        p.setPen(Qt::NoPen);
+        for (int i = 0; i < 3; ++i) {
+            const QPointF gc(base.x() - w * 0.3 + w * 0.3 * i, band.center().y());
+            p.setBrush(i == 1 ? gem : gem.lighter(130));
+            p.drawEllipse(gc, w * 0.07, w * 0.07);
+        }
+        // Perlas en las puntas
+        p.setBrush(QColor("#fff8e1"));
+        for (int i = 0; i < n; i += 2) {
+            const double x = base.x() - w / 2 + w * i / n + w / (2.0 * n);
+            p.drawEllipse(QPointF(x, base.y() - h - 1.2), 1.5, 1.5);
+        }
+    };
+    crown(QPointF(28, kGroundY + 1), 26, QColor("#f2c230"), QColor("#d32f2f"));      // Melchor: oro
+    crown(QPointF(CX, kGroundY + 3), 22, QColor("#cfd8dc"), QColor("#1e88e5"));      // Gaspar: plata
+    crown(QPointF(253, kGroundY + 1), 24, QColor("#e0a370"), QColor("#43a047"));     // Baltasar: cobre
+}
+
+// Estrella de Belén: una cola dorada que cruza el cielo
+void TreeScene::paintBethlehemTail(QPainter &p, double t) const
+{
+    const QPointF c(CX, 38);
+    const QPointF end(CX - 128, 10);
+    const QPointF dir = (end - c) / QLineF(c, end).length();
+    const QPointF nrm(-dir.y(), dir.x());
+    QPainterPath tail;
+    tail.moveTo(c + nrm * 9);
+    tail.quadTo((c + end) / 2 + nrm * 7, end);
+    tail.quadTo((c + end) / 2 - nrm * 5, c - nrm * 9);
+    tail.closeSubpath();
+    QLinearGradient g(c, end);
+    g.setColorAt(0, QColor(255, 236, 150, 220));
+    g.setColorAt(0.5, QColor(255, 214, 90, 90));
+    g.setColorAt(1, QColor(255, 214, 90, 0));
+    p.setPen(Qt::NoPen);
+    p.setBrush(g);
+    p.drawPath(tail);
+    // Polvo de estrellas en la cola
+    for (int i = 0; i < 9; ++i) {
+        const double u = (i + 0.5) / 9.0;
+        const double tw = m_iconMode ? 1.0 : 0.5 + 0.5 * std::sin(t * 4.0 + i * 1.9);
+        const QPointF pt = c + (end - c) * u + nrm * (std::sin(i * 2.3) * 5 * (1 - u));
+        p.setBrush(QColor(255, 250, 220, int(220 * (1 - u) * tw)));
+        p.drawEllipse(pt, 1.3 * (1 - u * 0.5), 1.3 * (1 - u * 0.5));
     }
 }
 
@@ -1680,6 +2192,11 @@ void TreeScene::paintSparks(QPainter &p) const
     p.setPen(Qt::NoPen);
     for (const Spark &s : m_sparks) {
         const double a = qBound(0.0, s.life, 1.0);
+        if (s.snow) {   // nieve que se cae de las ramas al sacudir el árbol
+            p.setBrush(QColor(255, 255, 255, int(235 * a)));
+            p.drawEllipse(s.pos, 1.6, 1.6);
+            continue;
+        }
         const double rad = 2.0 + 3.0 * a;
         QRadialGradient g(s.pos, rad * 2);
         g.setColorAt(0, withAlpha(QColor(255, 255, 255), a));
@@ -1696,7 +2213,8 @@ void TreeScene::paintTexts(QPainter &p) const
     // que solo se rehace si cambia el texto (la cuenta regresiva, una vez al día).
     if (m_s.message.trimmed().isEmpty() && !m_s.showCountdown)
         return;
-    drawLayer(p, LayerTexts, m_s.showCountdown ? countdownText() : QString(), [this](QPainter &p) {
+    const QString countdown = m_s.showCountdown ? Season::countdownText(m_now) : QString();
+    drawLayer(p, LayerTexts, countdown, [&](QPainter &p) {
     double y = kTreeBottom;
     const QString msg = m_s.message.trimmed();
     if (!msg.isEmpty()) {
@@ -1712,7 +2230,7 @@ void TreeScene::paintTexts(QPainter &p) const
         QFont f = QApplication::font();
         f.setPixelSize(14);
         f.setBold(true);
-        drawOutlinedText(p, countdownText(), f, QPointF(CX, y + 12), kWidth - 14,
+        drawOutlinedText(p, countdown, f, QPointF(CX, y + 12), kWidth - 14,
                          QColor(255, 255, 255), QColor(0, 0, 0, 170), 3.5);
     }
     });
@@ -1733,6 +2251,16 @@ QPixmap TreeScene::renderIcon(const TreeSettings &s, int size)
     p.translate(-CX, -12);
     scene.paint(p, 0.0);
     return pm;
+}
+
+void TreeScene::renderStill(QPainter &p, const TreeSettings &s, const QDateTime &when)
+{
+    TreeScene scene;
+    scene.m_now = when;
+    scene.setSettings(s);
+    scene.m_now = when;
+    scene.m_nowAt = 1e9;
+    scene.paint(p, 2.0);
 }
 
 // ───────────────────────────── TreeWidget ─────────────────────────────
@@ -1850,8 +2378,11 @@ void TreeWidget::mouseMoveEvent(QMouseEvent *e)
 void TreeWidget::mouseReleaseEvent(QMouseEvent *e)
 {
     if (e->button() == Qt::LeftButton) {
-        if (m_pressed && !m_dragging)
-            m_scene.burst(e->position() / scaleFactor());
+        if (m_pressed && !m_dragging) {
+            const QPointF pos = e->position() / scaleFactor();
+            if (!m_scene.openGiftAt(pos))
+                m_scene.burst(pos);
+        }
         m_pressed = false;
         m_dragging = false;
         m_manualDrag = false;
@@ -1886,12 +2417,16 @@ void TreeWidget::contextMenuEvent(QContextMenuEvent *e)
 void TreeWidget::moveEvent(QMoveEvent *e)
 {
     QWidget::moveEvent(e);
-    TreeSettings s = settings();
-    if (s.position == pos())
+    const QPoint delta = pos() - m_lastPos;
+    const bool first = m_lastPos.isNull();
+    m_lastPos = pos();
+    if (settings().position == pos())
         return;
-    s.position = pos();
-    m_scene.setSettings(s);
-    emit settingsChangedByUser(s);
+    // Moverlo a mano lo sacude (no al colocarlo al arrancar)
+    if (!first && isVisible() && delta.manhattanLength() < 400)
+        m_scene.shake(delta.x() / scaleFactor(), delta.y() / scaleFactor());
+    m_scene.setPosition(pos());
+    emit settingsChangedByUser(settings());
 }
 
 void TreeWidget::showEvent(QShowEvent *e)

@@ -26,6 +26,10 @@ public:
 
 signals:
     void settingsChanged(const TreeSettings &s);
+    void fireworksRequested();
+    void postcardRequested();
+    void exportRequested();
+    void importRequested();
 
 private:
     QPushButton *makeColorButton(QColor TreeSettings::*member);

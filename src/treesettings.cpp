@@ -1,8 +1,16 @@
 #include "treesettings.h"
 #include "autostart.h"
 
+#include <QBuffer>
 #include <QCoreApplication>
+#include <QCryptographicHash>
+#include <QDir>
+#include <QFileInfo>
+#include <QImage>
+#include <QImageReader>
+#include <QJsonValue>
 #include <QSettings>
+#include <QStandardPaths>
 
 #include <type_traits>
 
@@ -149,6 +157,14 @@ void TreeSettings::load()
     snowMode      = s.value("snow/mode", d.snowMode).toInt();
     message       = s.value("text/message", d.message).toString();
     showCountdown = s.value("text/countdown", d.showCountdown).toBool();
+    seasonal      = s.value("season/holidays", d.seasonal).toBool();
+    adventCalendar = s.value("season/advent", d.adventCalendar).toBool();
+    music         = s.value("music/on", d.music).toBool();
+    musicVolume   = s.value("music/volume", d.musicVolume).toInt();
+    melody        = s.value("music/melody", d.melody).toInt();
+    packedUntil   = s.value("season/packedUntil").toDate();
+    packPromptYear = s.value("season/packPromptYear", 0).toInt();
+    lastHoliday   = s.value("season/lastHoliday").toDate();
     scale         = s.value("window/scale", d.scale).toInt();
     opacity       = s.value("window/opacity", d.opacity).toInt();
     alwaysOnTop   = s.value("window/onTop", d.alwaysOnTop).toBool();
@@ -172,9 +188,165 @@ void TreeSettings::save() const
     s.setValue("snow/mode", snowMode);
     s.setValue("text/message", message);
     s.setValue("text/countdown", showCountdown);
+    s.setValue("season/holidays", seasonal);
+    s.setValue("season/advent", adventCalendar);
+    s.setValue("music/on", music);
+    s.setValue("music/volume", musicVolume);
+    s.setValue("music/melody", melody);
+    if (packedUntil.isValid())
+        s.setValue("season/packedUntil", packedUntil);
+    else
+        s.remove("season/packedUntil");
+    s.setValue("season/packPromptYear", packPromptYear);
+    if (lastHoliday.isValid())
+        s.setValue("season/lastHoliday", lastHoliday);
     s.setValue("window/scale", scale);
     s.setValue("window/opacity", opacity);
     s.setValue("window/onTop", alwaysOnTop);
     s.setValue("window/locked", locked);
     s.setValue("window/pos", position);
+}
+
+// ── Exportar / importar la decoración ──────────────────────────────────
+
+namespace {
+
+constexpr auto kFormat = "arbolito-navidad-decoracion";
+
+QJsonValue toJson(const QColor &c) { return c.name(c.alpha() < 255 ? QColor::HexArgb : QColor::HexRgb); }
+QJsonValue toJson(int v) { return v; }
+QJsonValue toJson(bool v) { return v; }
+QJsonValue toJson(const QString &v) { return v; }
+
+bool fromJson(const QJsonValue &v, QColor *out)
+{
+    const QColor c = QColor::fromString(v.toString());
+    if (!v.isString() || !c.isValid())
+        return false;
+    *out = c;
+    return true;
+}
+bool fromJson(const QJsonValue &v, int *out)
+{
+    if (!v.isDouble())
+        return false;
+    *out = v.toInt();
+    return true;
+}
+bool fromJson(const QJsonValue &v, bool *out)
+{
+    if (!v.isBool())
+        return false;
+    *out = v.toBool();
+    return true;
+}
+bool fromJson(const QJsonValue &v, QString *out)
+{
+    if (!v.isString())
+        return false;
+    *out = v.toString();
+    return true;
+}
+
+// Imagen propia de las bolas, reducida, como PNG en base64.
+QString imageToData(const QString &path)
+{
+    if (path.isEmpty())
+        return {};
+    QImageReader reader(path);
+    reader.setAutoTransform(true);
+    const QSize sz = reader.size();
+    if (sz.isValid() && qMax(sz.width(), sz.height()) > 320)
+        reader.setScaledSize(sz.scaled(320, 320, Qt::KeepAspectRatio));
+    const QImage img = reader.read();
+    if (img.isNull())
+        return {};
+    QByteArray png;
+    QBuffer buf(&png);
+    buf.open(QIODevice::WriteOnly);
+    img.save(&buf, "PNG");
+    return QString::fromLatin1(png.toBase64());
+}
+
+QString dataToImage(const QString &data)
+{
+    const QByteArray png = QByteArray::fromBase64(data.toLatin1());
+    QImage img;
+    if (png.isEmpty() || !img.loadFromData(png, "PNG"))
+        return {};
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/bolas");
+    QDir().mkpath(dir);
+    const QString path = dir + QLatin1Char('/')
+            + QString::fromLatin1(QCryptographicHash::hash(png, QCryptographicHash::Sha1).toHex().left(16))
+            + QStringLiteral(".png");
+    if (!QFileInfo::exists(path) && !img.save(path, "PNG"))
+        return {};
+    return path;
+}
+
+} // namespace
+
+QJsonObject TreeSettings::exportDecoration() const
+{
+    QJsonObject deco;
+#define X(f) deco.insert(QStringLiteral(#f), toJson(f));
+    TREE_DECORATION_FIELDS(X)
+#undef X
+    deco.remove(QStringLiteral("ornamentImage"));   // la ruta no sirve en otro equipo
+
+    QJsonObject json;
+    json.insert(QStringLiteral("format"), QLatin1String(kFormat));
+    json.insert(QStringLiteral("version"), 1);
+    json.insert(QStringLiteral("model"), treeModel);
+    json.insert(QStringLiteral("message"), message);
+    json.insert(QStringLiteral("decoration"), deco);
+    const QString img = imageToData(ornamentImage);
+    if (!img.isEmpty())
+        json.insert(QStringLiteral("ornamentImage"), img);
+    return json;
+}
+
+bool TreeSettings::importDecoration(const QJsonObject &json, QString *error)
+{
+    auto fail = [error](const char *msg) {
+        if (error)
+            *error = QCoreApplication::translate("TreeSettings", msg);
+        return false;
+    };
+    if (json.value(QStringLiteral("format")).toString() != QLatin1String(kFormat))
+        return fail(QT_TRANSLATE_NOOP("TreeSettings", "El archivo no es una decoración del Arbolito de Navidad."));
+    if (json.value(QStringLiteral("version")).toInt() > 1)
+        return fail(QT_TRANSLATE_NOOP("TreeSettings", "La decoración se hizo con una versión más nueva del Arbolito."));
+    const int model = json.value(QStringLiteral("model")).toInt(-1);
+    if (model < 0 || model >= modelNames().size())
+        return fail(QT_TRANSLATE_NOOP("TreeSettings", "La decoración es de un modelo de árbol desconocido."));
+
+    // Se parte de la decoración de fábrica del modelo y se toma lo que traiga el archivo.
+    setModel(model);
+    resetDecoration();
+    const QJsonObject deco = json.value(QStringLiteral("decoration")).toObject();
+#define X(f)                                               \
+    if (deco.contains(QStringLiteral(#f))) {               \
+        auto v = f;                                        \
+        if (fromJson(deco.value(QStringLiteral(#f)), &v))  \
+            f = v;                                         \
+    }
+    TREE_DECORATION_FIELDS(X)
+#undef X
+    ornamentImage = dataToImage(json.value(QStringLiteral("ornamentImage")).toString());
+    if (json.value(QStringLiteral("message")).isString())
+        message = json.value(QStringLiteral("message")).toString().left(40);
+
+    // Valores fuera de rango (archivo editado a mano)
+    lightMode = qBound(0, lightMode, int(ColorUnico));
+    lightCount = qBound(0, lightCount, 120);
+    blinkSpeed = qBound(1, blinkSpeed, 10);
+    topper = qBound(0, topper, int(PuntaLogoDeepin));
+    ornamentStyle = qBound(0, ornamentStyle, int(BolasImagen));
+    ornamentCount = qBound(0, ornamentCount, 30);
+    ornamentSize = qBound(60, ornamentSize, 180);
+    spiralSpeed = qBound(0, spiralSpeed, 10);
+    pixelSize = qBound(3, pixelSize, 8);
+    needleDensity = qBound(50, needleDensity, 150);
+    return true;
 }

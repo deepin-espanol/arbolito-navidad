@@ -21,11 +21,12 @@ QString autostartFile()
 QString execLine()
 {
     const QString bin = QCoreApplication::applicationFilePath();
+    const QString arg = QLatin1String(Autostart::kArgument);
     if (bin.startsWith(QStringLiteral("/opt/apps/")) || qEnvironmentVariableIsSet("LINGLONG_APPID"))
-        return QStringLiteral("ll-cli run %1").arg(QLatin1String(kAppId));
+        return QStringLiteral("ll-cli run %1 -- /opt/apps/%1/files/bin/arbolito-navidad %2").arg(QLatin1String(kAppId), arg);
     if (QFile::exists(QStringLiteral("/usr/bin/arbolito-navidad")))
-        return QStringLiteral("arbolito-navidad");
-    return QLatin1Char('"') + bin + QLatin1Char('"');
+        return QStringLiteral("arbolito-navidad ") + arg;
+    return QLatin1Char('"') + bin + QStringLiteral("\" ") + arg;
 }
 
 } // namespace
@@ -33,6 +34,17 @@ QString execLine()
 bool Autostart::isEnabled()
 {
     return QFile::exists(autostartFile());
+}
+
+void Autostart::refresh()
+{
+    QFile f(autostartFile());
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
+        return;
+    const QByteArray content = f.readAll();
+    f.close();
+    if (!content.contains("Exec=" + execLine().toUtf8() + "\n"))
+        setEnabled(true);
 }
 
 bool Autostart::setEnabled(bool enabled)

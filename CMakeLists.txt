@@ -18,7 +18,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/debian/changelog")
 endif()
 message(STATUS "Versión de arbolito-navidad: ${APP_VERSION}")
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Svg LinguistTools)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Svg Multimedia LinguistTools)
 find_package(Dtk6 REQUIRED COMPONENTS Core Gui Widget)
 
 add_executable(arbolito-navidad
@@ -29,6 +29,9 @@ add_executable(arbolito-navidad
     src/snowoverlay.h src/snowoverlay.cpp
     src/autostart.h src/autostart.cpp
     src/season.h src/season.cpp
+    src/fireworks.h src/fireworks.cpp
+    src/musicbox.h src/musicbox.cpp
+    src/postcard.h src/postcard.cpp
 )
 
 # Icono de la aplicación embebido (ventana, diálogos y Acerca de).
@@ -41,7 +44,7 @@ qt_add_resources(arbolito-navidad "icono"
 target_compile_definitions(arbolito-navidad PRIVATE APP_VERSION="${APP_VERSION}")
 
 target_link_libraries(arbolito-navidad PRIVATE
-    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Svg
+    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Svg Qt6::Multimedia
     Dtk6::Core Dtk6::Gui Dtk6::Widget
 )
 
@@ -51,13 +54,23 @@ target_link_libraries(arbolito-navidad PRIVATE
 qt_add_translations(arbolito-navidad
     IMMEDIATE_CALL
     TS_FILES
+        translations/arbolito-navidad_es.ts
         translations/arbolito-navidad_en.ts
         translations/arbolito-navidad_zh_CN.ts
         translations/arbolito-navidad_pt.ts
         translations/arbolito-navidad_it.ts
         translations/arbolito-navidad_fr.ts
-    RESOURCE_PREFIX "/translations"
+    QM_FILES_OUTPUT_VARIABLE APP_QM_FILES
 )
+# Embebidas en :/translations (las usa la app) …
+qt_add_resources(arbolito-navidad "traducciones"
+    PREFIX "/translations"
+    BASE ${CMAKE_CURRENT_BINARY_DIR}
+    FILES ${APP_QM_FILES}
+)
+# … y también instaladas, porque DTK las busca en share/<app>/translations y, si no
+# encuentra la del idioma del sistema, avisa al arrancar (también en español).
+install(FILES ${APP_QM_FILES} DESTINATION ${CMAKE_INSTALL_DATADIR}/arbolito-navidad/translations)
 
 # Pruebas (ctest). dh_auto_test las ejecuta al compilar el paquete; se pueden
 # omitir con DEB_BUILD_OPTIONS=nocheck o -DBUILD_TESTING=OFF.
@@ -65,7 +78,7 @@ option(BUILD_TESTING "Compilar las pruebas" ON)
 if(BUILD_TESTING)
     enable_testing()
     find_package(Qt6 REQUIRED COMPONENTS Test)
-    foreach(test season settings)
+    foreach(test season settings musicbox)
         add_executable(tst_${test} tests/tst_${test}.cpp)
         target_include_directories(tst_${test} PRIVATE src)
         target_link_libraries(tst_${test} PRIVATE Qt6::Core Qt6::Gui Qt6::Test)
@@ -73,10 +86,14 @@ if(BUILD_TESTING)
     endforeach()
     target_sources(tst_season PRIVATE src/season.cpp)
     target_sources(tst_settings PRIVATE src/treesettings.cpp src/autostart.cpp)
+    target_sources(tst_musicbox PRIVATE src/musicbox.cpp)
+    target_link_libraries(tst_musicbox PRIVATE Qt6::Multimedia)
     # Las pruebas no deben tocar la configuración real del usuario
-    set_tests_properties(settings PROPERTIES ENVIRONMENT "XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-config")
+    set_tests_properties(settings PROPERTIES ENVIRONMENT
+        "XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-config;XDG_DATA_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-data")
 endif()
 
 install(TARGETS arbolito-navidad RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES arbolito-navidad.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES data/arbolito-navidad.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+install(FILES data/org.deepinenespanol.arbolito-navidad.metainfo.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)

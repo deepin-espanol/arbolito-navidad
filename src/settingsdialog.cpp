@@ -1,4 +1,5 @@
 #include "settingsdialog.h"
+#include "musicbox.h"
 #include "treewidget.h"
 
 #include <DButtonBox>
@@ -52,7 +53,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     setModal(false);
 
     auto *content = new QWidget(this);
-    content->setMinimumWidth(520);
+    content->setMinimumWidth(600);
     auto *v = new QVBoxLayout(content);
     v->setContentsMargins(0, 6, 0, 0);
 
@@ -63,6 +64,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
         new DButtonBoxButton(tr("Bolas")),
         new DButtonBoxButton(tr("Luces y nieve")),
         new DButtonBoxButton(tr("Texto y ventana")),
+        new DButtonBoxButton(tr("Fiestas")),
     };
     box->setButtonList(tabs, true);
     tabs.first()->setChecked(true);
@@ -319,6 +321,46 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     f3->addRow(tr("Siempre encima"), makeSwitch(&TreeSettings::alwaysOnTop));
     f3->addRow(tr("Bloquear posición"), makeSwitch(&TreeSettings::locked));
     f3->addRow(tr("Iniciar con el sistema"), makeSwitch(&TreeSettings::autostart));
+
+    // ── Página 6: Fiestas ───────────────────────────
+    QFormLayout *f4 = newPage();
+    f4->addRow(tr("Año Nuevo y Reyes"), makeSwitch(&TreeSettings::seasonal));
+    auto *seasonHint = new DLabel(tr("Fuegos artificiales el 1 de enero y, del 2 al 6, la estrella de Belén "
+                                     "y las coronas de los Reyes Magos."));
+    seasonHint->setWordWrap(true);
+    DFontSizeManager::instance()->bind(seasonHint, DFontSizeManager::T8);
+    f4->addRow(seasonHint);
+    f4->addRow(tr("Calendario de adviento"), makeSwitch(&TreeSettings::adventCalendar));
+    auto *adventHint = new DLabel(tr("En diciembre aparece una bola nueva cada día hasta Nochebuena."));
+    adventHint->setWordWrap(true);
+    DFontSizeManager::instance()->bind(adventHint, DFontSizeManager::T8);
+    f4->addRow(adventHint);
+    f4->addRow(tr("Caja de música"), makeSwitch(&TreeSettings::music));
+    auto *melody = new QComboBox;
+    melody->addItems(MusicBox::melodyNames());
+    connect(melody, &QComboBox::currentIndexChanged, this, [this](int i) {
+        if (m_syncing)
+            return;
+        m_s.melody = i;
+        changed();
+    });
+    m_syncers << [this, melody] { melody->setCurrentIndex(m_s.melody); };
+    f4->addRow(tr("Villancico"), melody);
+    f4->addRow(tr("Volumen"), makeSlider(&TreeSettings::musicVolume, 0, 100, 5));
+
+    auto *actions = new QWidget;
+    auto *ah = new QHBoxLayout(actions);
+    ah->setContentsMargins(0, 6, 0, 0);
+    auto addAction = [this, ah](const QString &text, void (SettingsDialog::*signal)()) {
+        auto *b = new QPushButton(text);
+        connect(b, &QPushButton::clicked, this, signal);
+        ah->addWidget(b);
+    };
+    addAction(tr("Fuegos artificiales"), &SettingsDialog::fireworksRequested);
+    addAction(tr("Guardar postal…"), &SettingsDialog::postcardRequested);
+    addAction(tr("Exportar…"), &SettingsDialog::exportRequested);
+    addAction(tr("Importar…"), &SettingsDialog::importRequested);
+    f4->addRow(actions);
 
     addContent(content);
     addButton(tr("Restablecer este árbol"));

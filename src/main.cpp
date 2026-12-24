@@ -1,4 +1,8 @@
 #include "autostart.h"
+#include "fireworks.h"
+#include "musicbox.h"
+#include "postcard.h"
+#include "season.h"
 #include "settingsdialog.h"
 #include "snowoverlay.h"
 #include "treesettings.h"
@@ -6,9 +10,16 @@
 
 #include <DAboutDialog>
 #include <DApplication>
+#include <DDialog>
 #include <DMenu>
 
 #include <QAction>
+#include <QDir>
+#include <QFile>
+#include <QFileDialog>
+#include <QJsonDocument>
+#include <QSettings>
+#include <QStandardPaths>
 #include <QPointer>
 #include <QActionGroup>
 #include <QScreen>
@@ -37,7 +48,7 @@ public:
             buildMenu()->exec(pos);
         });
         connect(&m_tree, &TreeWidget::settingsChangedByUser, this, [this](const TreeSettings &s) {
-            m_settings = s;
+            m_settings = withBookkeeping(s);
             if (m_dialog)
                 m_dialog->setSettings(s);
             scheduleSave();
@@ -65,10 +76,23 @@ public:
         connect(qApp, &QGuiApplication::screenAdded, this, rebuild);
         connect(qApp, &QGuiApplication::screenRemoved, this, rebuild);
 
+        // Reloj de las fiestas: Año Nuevo a medianoche, días de fiesta, guardar el árbol
+        m_clockTimer.setInterval(1000);
+        connect(&m_clockTimer, &QTimer::timeout, this, &Controller::checkDate);
+        m_clockTimer.start();
+        m_wasOldYear = isLastDayOfYear(Season::now());
+        QTimer::singleShot(4000, this, &Controller::maybeOfferPackAway);
+
         setTreeVisible(true);
     }
 
-    ~Controller() override { clearOverlays(); }
+    ~Controller() override
+    {
+        clearOverlays();
+        for (FireworksOverlay *o : std::as_const(m_fireworks))
+            if (o)
+                o->close();
+    }
 
 private:
     void apply(const TreeSettings &s)
@@ -79,11 +103,12 @@ private:
                 || s.ornamentStyle != m_settings.ornamentStyle;
         if (s.autostart != m_settings.autostart && !Autostart::setEnabled(s.autostart))
             qWarning("No se pudo cambiar el arranque automático");
-        m_settings = s;
+        m_settings = withBookkeeping(s);
         m_settings.autostart = Autostart::isEnabled();
         m_settings.position = m_tree.settings().position;
         m_tree.applySettings(m_settings);
         updateOverlays();
+        updateMusic();
         if (colorsChanged)
             refreshTrayIcon();
         scheduleSave();
@@ -91,10 +116,181 @@ private:
 
     void scheduleSave() { m_saveTimer.start(); }
 
+    // Las copias de la configuración (diálogo, ventana) no llevan al día lo que
+    // anota el controlador sobre las fiestas.
+    TreeSettings withBookkeeping(TreeSettings s) const
+    {
+        s.lastHoliday = m_settings.lastHoliday;
+        s.packPromptYear = m_settings.packPromptYear;
+        s.packedUntil = m_settings.packedUntil;
+        return s;
+    }
+
     void setTreeVisible(bool visible)
     {
         m_tree.setVisible(visible);
         updateOverlays();
+        updateMusic();
+    }
+
+    void updateMusic()
+    {
+        m_music.setMelody(m_settings.melody);
+        m_music.setVolume(m_settings.musicVolume);
+        m_music.setEnabled(m_settings.music && m_tree.isVisible());
+    }
+
+    static bool isLastDayOfYear(const QDateTime &now)
+    {
+        return now.date().month() == 12 && now.date().day() == 31;
+    }
+
+    // Fuegos artificiales en todas las pantallas (y unos cuantos en el árbol)
+    void showFireworks(double seconds)
+    {
+        m_fireworks.removeAll(nullptr);
+        if (m_fireworks.isEmpty())
+            for (QScreen *screen : QGuiApplication::screens())
+                m_fireworks << new FireworksOverlay(screen);
+        for (FireworksOverlay *o : std::as_const(m_fireworks))
+            if (o)
+                o->start(seconds);
+        m_tree.celebrate();
+    }
+
+    void checkDate()
+    {
+        const QDateTime now = Season::now();
+        const bool oldYear = isLastDayOfYear(now);
+        // ¡Feliz Año Nuevo! El espectáculo empieza justo a medianoche
+        if (m_wasOldYear && !oldYear && m_settings.seasonal && m_tree.isVisible())
+            showFireworks(90);
+        m_wasOldYear = oldYear;
+
+        const QDate today = now.date();
+        if (!Season::isPackAwayTime(today) && m_settings.lastHoliday != today) {
+            m_settings.lastHoliday = today;
+            scheduleSave();
+        }
+        if (today != m_lastCheckedDay) {
+            if (m_lastCheckedDay.isValid())
+                maybeOfferPackAway();
+            m_lastCheckedDay = today;
+        }
+    }
+
+    // Pasado el Día de Reyes, ofrecer guardar el árbol hasta diciembre (una vez al año,
+    // y solo si estuvo puesto estas fiestas: no a quien lo instala en marzo).
+    void maybeOfferPackAway()
+    {
+        const QDate today = Season::now().date();
+        if (!Season::isPackAwayTime(today) || m_packDialog || m_settings.packPromptYear == today.year()
+            || !m_settings.lastHoliday.isValid() || m_settings.lastHoliday.daysTo(today) > 330
+            || !m_tree.isVisible())
+            return;
+        m_settings.packPromptYear = today.year();
+        scheduleSave();
+
+        m_packDialog = new DDialog(tr("Ya pasó el Día de Reyes"),
+                                   tr("¿Guardamos el arbolito hasta el próximo diciembre?\n"
+                                      "Se cerrará y volverá solo el 1 de diciembre al iniciar la sesión."));
+        m_packDialog->setAttribute(Qt::WA_DeleteOnClose);
+        m_packDialog->setIcon(TreeScene::appIcon());
+        m_packDialog->addButton(tr("Dejarlo puesto"));
+        m_packDialog->addButton(tr("Guardar hasta diciembre"), true, DDialog::ButtonRecommend);
+        connect(m_packDialog, &DDialog::buttonClicked, this, [this](int index) {
+            if (index == 1)
+                packAway();
+        });
+        m_packDialog->show();
+    }
+
+    void packAway()
+    {
+        m_settings.packedUntil = Season::unpackDate(Season::now().date());
+        if (!Autostart::setEnabled(true))
+            qWarning("No se pudo activar el arranque automático");
+        m_settings.autostart = Autostart::isEnabled();
+        m_settings.save();
+        qApp->quit();
+    }
+
+    QString documentsDir(QStandardPaths::StandardLocation where) const
+    {
+        const QString dir = QStandardPaths::writableLocation(where);
+        return dir.isEmpty() ? QDir::homePath() : dir;
+    }
+
+    void notify(const QString &title, const QString &text, bool error = false)
+    {
+        if (!error && m_tray && m_tray->isVisible() && QSystemTrayIcon::supportsMessages()) {
+            m_tray->showMessage(title, text, TreeScene::appIcon());
+            return;
+        }
+        auto *d = new DDialog(title, text);
+        d->setAttribute(Qt::WA_DeleteOnClose);
+        d->setIcon(TreeScene::appIcon());
+        d->addButton(tr("Aceptar"), true, DDialog::ButtonRecommend);
+        d->show();
+    }
+
+    void savePostcard()
+    {
+        const QString path = QFileDialog::getSaveFileName(
+                nullptr, tr("Guardar postal"),
+                documentsDir(QStandardPaths::PicturesLocation) + QStringLiteral("/postal-navidad.png"),
+                tr("Imagen PNG (*.png)"));
+        if (path.isEmpty())
+            return;
+        if (Postcard::save(m_settings, path))
+            notify(tr("Postal guardada"), QDir::toNativeSeparators(path));
+        else
+            notify(tr("No se pudo guardar la postal"), QDir::toNativeSeparators(path), true);
+    }
+
+    void exportDecoration()
+    {
+        const QString path = QFileDialog::getSaveFileName(
+                nullptr, tr("Exportar decoración"),
+                documentsDir(QStandardPaths::DocumentsLocation) + QStringLiteral("/mi-arbolito.json"),
+                tr("Decoración del arbolito (*.json)"));
+        if (path.isEmpty())
+            return;
+        QFile f(path);
+        const QByteArray json = QJsonDocument(m_settings.exportDecoration()).toJson();
+        if (f.open(QIODevice::WriteOnly | QIODevice::Truncate) && f.write(json) == json.size())
+            notify(tr("Decoración exportada"), QDir::toNativeSeparators(path));
+        else
+            notify(tr("No se pudo exportar la decoración"), f.errorString(), true);
+    }
+
+    void importDecoration()
+    {
+        const QString path = QFileDialog::getOpenFileName(
+                nullptr, tr("Importar decoración"), documentsDir(QStandardPaths::DocumentsLocation),
+                tr("Decoración del arbolito (*.json)"));
+        if (path.isEmpty())
+            return;
+        QFile f(path);
+        if (!f.open(QIODevice::ReadOnly)) {
+            notify(tr("No se pudo importar la decoración"), f.errorString(), true);
+            return;
+        }
+        QJsonParseError err;
+        const QJsonDocument doc = QJsonDocument::fromJson(f.read(4 * 1024 * 1024), &err);
+        TreeSettings s = m_settings;
+        QString why;
+        if (!doc.isObject()) {
+            notify(tr("No se pudo importar la decoración"), err.errorString(), true);
+            return;
+        }
+        if (!s.importDecoration(doc.object(), &why)) {
+            notify(tr("No se pudo importar la decoración"), why, true);
+            return;
+        }
+        apply(s);
+        if (m_dialog)
+            m_dialog->setSettings(m_settings);
     }
 
     void clearOverlays()
@@ -144,6 +340,10 @@ private:
             m_dialog = new SettingsDialog;
             m_dialog->setAttribute(Qt::WA_DeleteOnClose);
             connect(m_dialog, &SettingsDialog::settingsChanged, this, &Controller::apply);
+            connect(m_dialog, &SettingsDialog::fireworksRequested, this, [this] { showFireworks(12); });
+            connect(m_dialog, &SettingsDialog::postcardRequested, this, &Controller::savePostcard);
+            connect(m_dialog, &SettingsDialog::exportRequested, this, &Controller::exportDecoration);
+            connect(m_dialog, &SettingsDialog::importRequested, this, &Controller::importDecoration);
         }
         m_dialog->setSettings(m_settings);
         m_dialog->show();
@@ -236,6 +436,12 @@ private:
             });
         }
         toggle(tr("Cuenta regresiva"), &TreeSettings::showCountdown);
+        toggle(tr("Caja de música"), &TreeSettings::music);
+        m_menu->addAction(tr("Fuegos artificiales"), this, [this] { showFireworks(12); });
+        QMenu *share = m_menu->addMenu(tr("Compartir"));
+        share->addAction(tr("Guardar postal…"), this, &Controller::savePostcard);
+        share->addAction(tr("Exportar decoración…"), this, &Controller::exportDecoration);
+        share->addAction(tr("Importar decoración…"), this, &Controller::importDecoration);
         m_menu->addSeparator();
         toggle(tr("Siempre encima"), &TreeSettings::alwaysOnTop);
         toggle(tr("Bloquear posición"), &TreeSettings::locked);
@@ -251,9 +457,15 @@ private:
     TreeWidget m_tree;
     QPointer<SettingsDialog> m_dialog;
     QList<QPointer<SnowOverlay>> m_overlays;
+    QList<QPointer<FireworksOverlay>> m_fireworks;
     QSystemTrayIcon *m_tray = nullptr;
     DMenu *m_menu = nullptr;
     QTimer m_saveTimer;
+    QTimer m_clockTimer;
+    MusicBox m_music;
+    bool m_wasOldYear = false;
+    QDate m_lastCheckedDay;
+    QPointer<DDialog> m_packDialog;
 };
 
 int main(int argc, char *argv[])
@@ -264,8 +476,21 @@ int main(int argc, char *argv[])
     app.setApplicationVersion(QStringLiteral(APP_VERSION));
     app.setQuitOnLastWindowClosed(false);
 
+    // Guardado hasta diciembre: al iniciar la sesión no sale. Si se abre a mano,
+    // se vuelve a poner.
+    {
+        QSettings st;
+        const QDate until = st.value(QStringLiteral("season/packedUntil")).toDate();
+        if (until.isValid()) {
+            if (app.arguments().contains(QLatin1String(Autostart::kArgument)) && Season::now().date() < until)
+                return 0;
+            st.remove(QStringLiteral("season/packedUntil"));
+        }
+    }
+
     if (!app.setSingleInstance(QStringLiteral("arbolito-navidad")))
         return 0;
+    Autostart::refresh();
 
     // Traducciones de DTK y, encima, las de la app embebidas en :/translations.
     // El español es el idioma original; si el idioma del sistema no está
