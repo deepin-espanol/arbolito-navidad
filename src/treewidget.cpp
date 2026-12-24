@@ -128,6 +128,9 @@ QRectF giftLid(const QRectF &r)
     return QRectF(r.left() - 2, r.top(), r.width() + 4, qMax(5.0, r.height() * 0.24));
 }
 
+constexpr int kClassicColors = 6;   // colores de las bolas clásicas multicolor
+constexpr int kClassicBlue = 2;     // la azul: lleva el logo de Deepin
+
 constexpr double kGiftAnim = 2.6;   // segundos que dura la sorpresa de un regalo
 
 double rnd(double a, double b)
@@ -303,6 +306,17 @@ void TreeScene::regenerateOrnaments()
 }
 
 TreeScene::OrnamentKind TreeScene::ornamentKind(int index) const
+{
+    const OrnamentKind kind = baseOrnamentKind(index);
+    // Las bolas clásicas azules llevan el logo de Deepin (en multicolor; si se
+    // eligió un solo color, se respeta)
+    if (kind == Clasica && m_s.ornamentMulticolor && index < m_ornaments.size()
+        && m_ornaments[index].colorIdx % kClassicColors == kClassicBlue)
+        return Logo;
+    return kind;
+}
+
+TreeScene::OrnamentKind TreeScene::baseOrnamentKind(int index) const
 {
     switch (m_s.ornamentStyle) {
     case TreeSettings::BolasLogo:
@@ -1731,8 +1745,8 @@ void TreeScene::paintGarland(QPainter &p, double t) const
 
 void TreeScene::drawOrnament(QPainter &p, const QPointF &c, double r, OrnamentKind kind, int colorIdx) const
 {
-    static const QColor kBalls[] = { QColor("#d32f2f"), QColor("#ffc107"), QColor("#1e88e5"),
-                                     QColor("#cfd8dc"), QColor("#8e24aa"), QColor("#f06292") };
+    static const QColor kBalls[kClassicColors] = { QColor("#d32f2f"), QColor("#ffc107"), QColor("#1e88e5"),
+                                                   QColor("#cfd8dc"), QColor("#8e24aa"), QColor("#f06292") };
     QPainterPath circle;
     circle.addEllipse(c, r, r);
 

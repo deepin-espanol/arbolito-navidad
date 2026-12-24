@@ -65,6 +65,7 @@ private:
     void regenerateSnow();
     void regenerateOrnaments();
     OrnamentKind ornamentKind(int index) const;
+    OrnamentKind baseOrnamentKind(int index) const;   // según el estilo elegido
 
     void paintTreeLayer(QPainter &p, double t) const;
     void paintPixelated(QPainter &p, double t) const;
