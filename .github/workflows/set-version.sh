@@ -45,4 +45,11 @@ if [ "$current" != "$version" ]; then
     mv "$changelog.new" "$changelog"
 fi
 
+# La ficha de AppStream lleva la lista de versiones: agregar esta si falta
+metainfo=data/org.deepinenespanol.arbolito-navidad.metainfo.xml
+if [ -f "$metainfo" ] && ! grep -q "<release version=\"$version\"" "$metainfo"; then
+    date=$(echo "$version" | tr . -)
+    sed -i "s|^\(  *\)<releases>|&\n\1  <release version=\"$version\" date=\"$date\"/>|" "$metainfo"
+fi
+
 sed -n '1,/^ -- /p' "$changelog"
