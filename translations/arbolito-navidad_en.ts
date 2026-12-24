@@ -509,17 +509,47 @@ Made by the Deepin en Español community.</translation>
     <context>
         <name>TreeScene</name>
         <message>
-            <location filename="../src/treewidget.cpp" line="125" />
+            <location filename="../src/season.cpp" line="14" />
+            <source>¡Mañana es Año Nuevo!</source>
+            <translation>New Year's Day is tomorrow!</translation>
+        </message>
+        <message>
+            <location filename="../src/season.cpp" line="15" />
+            <source>Faltan %1 días para Año Nuevo</source>
+            <translation>%1 days until New Year</translation>
+        </message>
+        <message>
+            <location filename="../src/season.cpp" line="19" />
+            <source>¡Feliz Año Nuevo %1!</source>
+            <translation>Happy New Year %1!</translation>
+        </message>
+        <message>
+            <location filename="../src/season.cpp" line="24" />
+            <source>¡Feliz Día de Reyes!</source>
+            <translation>Happy Three Kings' Day!</translation>
+        </message>
+        <message>
+            <location filename="../src/season.cpp" line="26" />
+            <source>¡Mañana es el Día de Reyes!</source>
+            <translation>Three Kings' Day is tomorrow!</translation>
+        </message>
+        <message>
+            <location filename="../src/season.cpp" line="27" />
+            <source>Faltan %1 días para el Día de Reyes</source>
+            <translation>%1 days until Three Kings' Day</translation>
+        </message>
+        <message>
+            <location filename="../src/season.cpp" line="32" />
             <source>¡Hoy es Navidad!</source>
             <translation>Today is Christmas!</translation>
         </message>
         <message>
-            <location filename="../src/treewidget.cpp" line="127" />
+            <location filename="../src/season.cpp" line="34" />
             <source>¡Mañana es Navidad!</source>
             <translation>Christmas is tomorrow!</translation>
         </message>
         <message>
-            <location filename="../src/treewidget.cpp" line="128" />
+            <location filename="../src/season.cpp" line="35" />
             <source>Faltan %1 días para Navidad</source>
             <translation>%1 days until Christmas</translation>
         </message>
@@ -570,7 +600,7 @@ Made by the Deepin en Español community.</translation>
     <context>
         <name>TreeWidget</name>
         <message>
-            <location filename="../src/treewidget.cpp" line="1754" />
+            <location filename="../src/treewidget.cpp" line="1746" />
             <source>Arbolito de Navidad</source>
             <translation>Christmas Tree</translation>
         </message>

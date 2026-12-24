@@ -1,4 +1,5 @@
 #include "treewidget.h"
+#include "season.h"
 
 #include <QApplication>
 #include <QDate>
@@ -116,16 +117,7 @@ QColor withAlpha(QColor c, double a)
 
 QString countdownText()
 {
-    const QDate today = QDate::currentDate();
-    QDate xmas(today.year(), 12, 25);
-    if (today > xmas)
-        xmas = QDate(today.year() + 1, 12, 25);
-    const qint64 days = today.daysTo(xmas);
-    if (days == 0)
-        return QCoreApplication::translate("TreeScene", "¡Hoy es Navidad!");
-    if (days == 1)
-        return QCoreApplication::translate("TreeScene", "¡Mañana es Navidad!");
-    return QCoreApplication::translate("TreeScene", "Faltan %1 días para Navidad").arg(days);
+    return Season::countdownText(QDate::currentDate());
 }
 
 void drawOutlinedText(QPainter &p, const QString &text, const QFont &font, const QPointF &center,

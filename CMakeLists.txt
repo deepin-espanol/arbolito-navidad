@@ -28,6 +28,7 @@ add_executable(arbolito-navidad
     src/settingsdialog.h src/settingsdialog.cpp
     src/snowoverlay.h src/snowoverlay.cpp
     src/autostart.h src/autostart.cpp
+    src/season.h src/season.cpp
 )
 
 # Icono de la aplicación embebido (ventana, diálogos y Acerca de).
