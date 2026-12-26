@@ -66,13 +66,16 @@ private slots:
         QVERIFY(quiet >= 2);   // al menos una pausa entre canciones
     }
 
-    // Generar el audio tiene que costar muy poco (suena mientras usas el equipo)
+    // Generar el audio tiene que ir más rápido que el tiempo real (suena mientras
+    // usas el equipo). En un equipo normal 20 s salen en ~0,3 s; el límite es
+    // amplio porque el CI compila arm64, riscv64 y loong64 emulados con QEMU,
+    // donde todo va 10-25 veces más lento.
     void isCheap()
     {
         QElapsedTimer t;
         t.start();
         MusicBox::render(2, 20.0, 44100);
-        QVERIFY2(t.elapsed() < 1000, qPrintable(QString::number(t.elapsed()) + " ms"));
+        QVERIFY2(t.elapsed() < 20000, qPrintable(QString::number(t.elapsed()) + " ms"));
         qInfo("20 s de audio en %lld ms", t.elapsed());
     }
 };
